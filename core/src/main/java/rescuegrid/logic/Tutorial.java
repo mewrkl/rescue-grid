@@ -217,9 +217,7 @@ public class Tutorial {
     private void queueLessons(GameBoard board, TurnManager turns) {
         if (step == TRY_MEDIC) {
             tell(Lesson.Picture.ROLES, "ONE RESCUER, THREE ROLES",
-                    "1 Medic: E gives a survivor more time.\n"
-                    + "2 Engineer: E clears rubble and frees trapped people.\n"
-                    + "3 Dog Handler: E sniffs out hidden people.", null, null);
+                    "1 Medic treats. 2 Engineer clears. 3 Dog sniffs.", null, null);
         }
         for (Survivor survivor : board.getSurvivors()) {
             if (!survivor.isWaiting() || !board.isVisible(survivor.getRow(), survivor.getCol())) {
@@ -228,18 +226,13 @@ public class Tutorial {
             int[] spot = {survivor.getRow(), survivor.getCol()};
             if (survivor.getInjuryName().equals("Minor")) {
                 tell(Lesson.Picture.MINOR, "GREEN TAG: MINOR INJURY",
-                        "They can walk. Walk into them and they follow you.\n"
-                        + "Lead them to the green EXIT.", spot, "GREEN TAG");
+                        "Can walk. Walk into them, then lead them out.", spot, "GREEN TAG");
             } else if (survivor.isTrapped()) {
                 tell(Lesson.Picture.TRAPPED, "YELLOW TAG, TRAPPED",
-                        "They can't walk, and debris pins them down.\n"
-                        + "Engineer (2): face them, press E. Then walk into them to carry them out.",
-                        spot, "TRAPPED");
+                        "Pinned down. Engineer (2) frees them, then carry them.", spot, "TRAPPED");
             } else if (survivor.getInjuryName().equals("Critical")) {
                 tell(Lesson.Picture.CRITICAL, "RED TAG: CRITICAL",
-                        "Too hurt to move, and losing time fast.\n"
-                        + "Medic (1): face them, press E. Then press Q: a stretcher team carries them out.",
-                        spot, "RED TAG");
+                        "Can't move. Medic (1) E, then Q calls a stretcher.", spot, "RED TAG");
             }
         }
         if (step >= SEARCH) {
@@ -271,10 +264,7 @@ public class Tutorial {
 
     private void tellFire(int[] fire) {
         tell(Lesson.Picture.FIRE, "TIMERS AND FIRE",
-                "From now on the seconds under each survivor count down. At 0, they're lost.\n"
-                + "Fire spreads and hurts anyone next to it. Walk around it, or put it out:\n"
-                + "walk into a red extinguisher on a wall, then F sprays the fire in front.",
-                fire, "FIRE");
+                "Timers count down now. Fire hurts: grab an extinguisher, F sprays.", fire, "FIRE");
     }
 
     /**
@@ -411,8 +401,7 @@ public class Tutorial {
             case BRING_OUT:
                 turns.startAftershockNear(rescuer.getRow(), rescuer.getCol()); // counts down after the card
                 tell(Lesson.Picture.AFTERSHOCK, "AFTERSHOCK!",
-                        "The orange floor is about to collapse.\n"
-                        + "Step off it, or you get hurt.", null, null);
+                        "Orange floor is falling. Get off it or you go down!", null, null);
                 break;
             default:
                 break;
@@ -567,63 +556,63 @@ public class Tutorial {
     public String getPrompt() {
         switch (step) {
             case WALK:
-                return "Walk with W A S D or the arrow keys.";
+                return "Walk: W A S D or arrow keys.";
             case TRY_MEDIC:
                 if (activeRole != MEDIC) {
-                    return "Press 1 for the Medic.";
+                    return "Press 1: Medic.";
                 }
-                return "Medic: face the dummy and press E. Watch its timer.";
+                return "Medic: face the dummy, press E.";
             case TRY_ENGINEER:
                 if (activeRole != ENGINEER) {
-                    return "Treated! Now press 2 for the Engineer.";
+                    return "Treated! Now press 2: Engineer.";
                 }
-                return "Engineer: face the marked rubble and press E to clear it.";
+                return "Engineer: face the rubble, press E.";
             case TRY_DOG:
                 if (activeRole != DOG_HANDLER) {
-                    return "Cleared! Now press 3 for the Dog Handler.";
+                    return "Cleared! Now press 3: Dog Handler.";
                 }
                 if (practisedScent) {
-                    return "Too far. Stand on the marked spot and press E.";
+                    return "Too far. Stand on the spot.";
                 }
-                return "Dog Handler: stand on the marked spot and press E to sniff.";
+                return "Dog Handler: stand on the spot, press E.";
             case GREEN:
                 if (part == 0) {
-                    return "Go through the door and follow the call for HELP.";
+                    return "Through the door. Follow the HELP.";
                 }
                 if (part == 1) {
-                    return "Walk into the person the dog found.";
+                    return "Walk into them.";
                 }
-                return "Lead them to the green EXIT.";
+                return "Lead them to the EXIT.";
             case YELLOW:
                 if (part == 0) {
-                    return "Someone behind the marked rubble calls HELP. Engineer (2): clear it with E.";
+                    return "Engineer (2): clear the rubble, E.";
                 }
                 if (part == 1) {
-                    return "Engineer: face the trapped survivor and press E.";
+                    return "Face them, press E to free them.";
                 }
                 if (part == 3) {
-                    return "Carry them to the green EXIT.";
+                    return "Carry them to the EXIT.";
                 }
-                return "Walk into them to carry them.";
+                return "Walk into them to pick them up.";
             case RED:
                 if (part == 0) {
-                    return "Medic (1): face the red survivor and press E.";
+                    return "Medic (1): face them, press E.";
                 }
-                return "Stabilised! Press Q next to them to call backup.";
+                return "Stabilised! Press Q for backup.";
             case SEARCH:
                 if (usedScent) {
-                    return "Nobody near here. Go further along the hall and press E again.";
+                    return "Nobody here. Go further, press E.";
                 }
-                return "Someone is hidden below the hall. Dog Handler (3): press E to sniff.";
+                return "Someone is hidden. Dog (3): press E.";
             case DIG:
-                return "The dog found them! Engineer (2): clear the marked rubble with E.";
+                return "The dog found them! Engineer (2): clear it.";
             case BRING_OUT:
                 if (part == 0) {
-                    return "AFTERSHOCK! Step off the orange floor.";
+                    return "AFTERSHOCK! Get off the orange floor!";
                 }
-                return "Carry them to the EXIT before time runs out!";
+                return "Carry them to the EXIT, fast!";
             default:
-                return "Everyone is safe! Step onto the EXIT to finish.";
+                return "All safe! Step onto the EXIT.";
         }
     }
 

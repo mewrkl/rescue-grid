@@ -14,6 +14,7 @@ public class GameEvent {
         FIRE_SPREAD,
         SURVIVOR_LOST,
         BACKUP_ARRIVED,
+        BACKUP_BLOCKED,  // rubble or fire keeps the stretcher team from a survivor
         HELP_CALL,
         AFTERSHOCK_WARNING,
         AFTERSHOCK,

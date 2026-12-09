@@ -112,9 +112,9 @@ public abstract class Survivor implements Drawable {
         return false;
     }
 
-    /** Seconds until the stretcher team reaches them (0 if none is coming). */
-    public double getBackupSecondsLeft() {
-        return 0;
+    /** The stretcher team has reached them and lifted them onto the stretcher: rescued. */
+    public void backupArrived() {
+        markRescued();
     }
 
     /** True if pressing Q next to them would call backup now (only a ready CriticalSurvivor). */
@@ -127,7 +127,7 @@ public abstract class Survivor implements Drawable {
         throw new InvalidMoveException("Only critical (red) survivors need backup");
     }
 
-    /** Called every frame. Most survivors do nothing; CriticalSurvivor counts down its backup. */
+    /** Called every frame. Survivors do nothing by default. */
     public void update(double seconds) {
         // nothing by default
     }

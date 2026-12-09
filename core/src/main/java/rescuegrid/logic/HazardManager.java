@@ -179,7 +179,7 @@ public class HazardManager {
         plannedCollapses.clear();
 
         // 3. Anyone standing on a tile that just collapsed is pushed to a free neighbour;
-        //    the rescuer is hurt. Standing anywhere else is safe (decision 0027).
+        //    the rescuer's role goes down (decision 0035). Anywhere else is safe (decision 0027).
         pushPeopleOffRubble(board, events);
         events.add(new GameEvent(GameEvent.Type.AFTERSHOCK, ""));
     }
@@ -201,7 +201,10 @@ public class HazardManager {
             if (free != null) {
                 rescuer.moveTo(free); // the follower steps onto the old tile; moved off it below
             }
-            hurt(rescuer, 1, rescuer.getName() + " was caught in the collapse", events);
+            // Falling rock downs the role at once (decision 0035): the orange floor warned you.
+            rescuer.takeDamage(Rescuer.MAX_HEALTH);
+            events.add(new GameEvent(GameEvent.Type.RESCUER_DOWNED,
+                    "Falling rock! The " + rescuer.getName() + " is down"));
         }
         // The one following you: they were standing on the floor too.
         Survivor follower = rescuer.getFollower();

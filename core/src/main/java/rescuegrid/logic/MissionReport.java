@@ -123,8 +123,8 @@ public class MissionReport {
     /** One thing to try next time, or null after a perfect (3-star) mission. */
     public String getTip() {
         if (!success && wipedOut) {
-            return "Tip: fire and collapses hurt you. Walk around fire, and step off the orange tiles "
-                    + "when the ground starts to shake.";
+            return "Tip: fire hurts, and falling rock downs a role at once. Walk around fire, and step off "
+                    + "the orange tiles when the ground starts to shake.";
         }
         if (!success) {
             return "Tip: survivors weaken from the start. The Dog Handler (3, E) finds them faster, "

@@ -235,6 +235,17 @@ Acted on the teacher's feedback from the first showing. Everything is committed 
     - **Tests:** `MovementFeelTest` (pace, no glide, tapping no faster than holding, eased start).
     - **Seen in the game:** a 40 ms tap turned the Medic without stepping, and a 400 ms hold walked 4 tiles. The feel of the eased slide still needs a hand playtest.
 
+20. **Friends' playtest notes** (2026-12-09, decisions 0035–0038, 120 tests pass). The user answered what each ambiguous note meant:
+    - **Minimap top left** (0037): `MinimapCard` floats over the map view; the next-step card moved bottom right, above the message line. Both fade while you, the exit or the training marker is under them. The side panel keeps "ESC Pause".
+    - **Falling rock downs the role** (0035): standing on a tile that falls is no longer 1 damage. Tip, How to Play and the training card say so.
+    - **Backup walks real paths** (0036, supersedes 0020):
+      - `logic.StretcherTeam` replaces the countdown: the team walks from the EXIT over floor only, still arriving in 10 s when the way is clear.
+      - Rubble or fire stops them: they wait at it, you get one warning, and the tile pulses "BACKUP BLOCKED" (with an edge arrow off screen). The red survivor's badge reads "BLOCKED".
+      - `ui.BackupTeam` only draws a team now. Tests: `StretcherTeamTest` (replaces `ui/BackupTeamTest`).
+    - **Training** (0038): a bobbing yellow arrow over the current target (and over the EXIT when that's the goal), yellow edge arrows, one-line stop cards, and step lines of about 5 words.
+    - **Seen in the game** (temporary screenshot hook, removed): the minimap top left in training and Level 1, fading over the exit; the next step bottom right; the one-line roles card; the yellow arrow over the dummy.
+    - **Not seen in the game:** a blocked stretcher team, the "BLOCKED" badge and its orange marker, and a role downed by falling rock.
+
 ## IN PROGRESS
 Nothing half-done.
 

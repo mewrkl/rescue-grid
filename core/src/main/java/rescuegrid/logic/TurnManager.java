@@ -1,6 +1,7 @@
 package rescuegrid.logic;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import rescuegrid.model.GameBoard;
@@ -38,6 +39,7 @@ public class TurnManager {
     private Survivor onlyCaller;       // training: only this survivor calls (null = anyone not found)
     private final int[] lastCall; // which call each survivor made last (for the sound)
     private final int[] warningsGiven; // how many FADING_WARNINGS each survivor has had
+    private final List<StretcherTeam> stretcherTeams; // backup on its way in or out
 
     public TurnManager(GameBoard board, HazardManager hazards, LevelData level) {
         this.board = board;
@@ -54,6 +56,7 @@ public class TurnManager {
         this.helpCallsOn = true;
         this.lastCall = new int[board.getSurvivors().size()];
         this.warningsGiven = new int[board.getSurvivors().size()];
+        this.stretcherTeams = new ArrayList<>();
     }
 
     /** Called every frame by GamePanel with the seconds since the last frame. */
@@ -101,15 +104,45 @@ public class TurnManager {
         // 6. The end check happens in isMissionOver(), which GamePanel asks every frame.
     }
 
-    /** Every frame: lets each survivor count down (backup for critical survivors). */
+    /** Every frame: survivors, and a stretcher team for each one backup was called for. */
     private void updateSurvivors(double seconds) {
         for (Survivor survivor : board.getSurvivors()) {
-            boolean wasRescued = survivor.isRescued();
             survivor.update(seconds);
-            if (!wasRescued && survivor.isRescued()) {
-                events.add(new GameEvent(GameEvent.Type.BACKUP_ARRIVED, "Backup has them on the stretcher"));
+            if (survivor.isBackupComing() && getStretcherTeamFor(survivor) == null) {
+                int[] exit = findExit();
+                stretcherTeams.add(new StretcherTeam(board, survivor, exit[0], exit[1]));
             }
         }
+        for (StretcherTeam team : stretcherTeams) {
+            team.update(board, seconds, events);
+        }
+        // A finished team stays in the list (so a survivor never gets a second one) but does nothing.
+    }
+
+    /** The stretcher team coming for (or carrying) this survivor, or null. */
+    public StretcherTeam getStretcherTeamFor(Survivor survivor) {
+        for (StretcherTeam team : stretcherTeams) {
+            if (team.getPatient() == survivor) {
+                return team;
+            }
+        }
+        return null;
+    }
+
+    /** Every stretcher team called this level, finished ones included (they draw nothing). */
+    public List<StretcherTeam> getStretcherTeams() {
+        return Collections.unmodifiableList(stretcherTeams);
+    }
+
+    private int[] findExit() {
+        for (int row = 0; row < board.getRows(); row++) {
+            for (int col = 0; col < board.getCols(); col++) {
+                if (board.getTile(row, col).isExit()) {
+                    return new int[] {row, col};
+                }
+            }
+        }
+        return new int[] {0, 0}; // LevelLoader makes sure every level has an exit
     }
 
     private void tickSurvivors() {

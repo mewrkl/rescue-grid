@@ -119,7 +119,7 @@ public class HowToPlayPanel extends BaseScreen {
         Table column = heading("THE BUILDING");
         iconRow(column, new Exit(0, 0), "Exit", "Bring survivors here to save them.");
         iconRow(column, new Fire(0, 0), "Fire", "Spreads and burns anyone next to it.");
-        iconRow(column, new CrackedFloor(0, 0), "Cracked floor", "Collapses in an aftershock. Tiles about to fall flash orange: step off them.");
+        iconRow(column, new CrackedFloor(0, 0), "Cracked floor", "Collapses in an aftershock. Tiles about to fall flash orange: get off, or that role goes down.");
         iconRow(column, new Rubble(0, 0), "Rubble", "Blocks the way until cleared.");
         iconRow(column, new ExtinguisherWall(0, 0), "Extinguisher", "On some walls. Walk into it to take it.");
         return column;

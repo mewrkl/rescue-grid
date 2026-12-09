@@ -1,6 +1,6 @@
 # 0020: The backup team is seen walking in, as a picture only
 
-- Status: Accepted
+- Status: Superseded by 0036
 - Date: 2026-11-16
 - Source: user feedback ("when you call for backup... nothing else happens. He just kinda sits there and then disappears"), then the user chose this option in chat. It builds on decision 0009, whose fixed 10 s countdown stays.
 

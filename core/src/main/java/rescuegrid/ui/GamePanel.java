@@ -15,6 +15,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
@@ -37,6 +38,7 @@ import rescuegrid.logic.LevelLoader;
 import rescuegrid.logic.MissionReport;
 import rescuegrid.logic.MovementCalculator;
 import rescuegrid.logic.ObjectiveTracker;
+import rescuegrid.logic.StretcherTeam;
 import rescuegrid.logic.TurnManager;
 import rescuegrid.logic.Tutorial;
 import rescuegrid.model.Direction;
@@ -69,7 +71,12 @@ public class GamePanel extends BaseScreen {
 
     private static final float MAX_FRAME_SECONDS = 0.1f;  // ignore huge gaps (e.g. window dragged)
     private static final int CAMERA_TOP_MARGIN_ROWS = 3;  // the objective card's height, in tiles
-    private static final float COVERING_ALPHA = 0.25f;   // the objective card while the exit is under it
+    private static final float COVERING_ALPHA = 0.25f;   // a corner card while something you need is under it
+    private static final float OBJECTIVE_BOTTOM = 72;    // the next-step card sits above the message line
+    private static final Color OBJECTIVE_ARROW = Painter.rgb(250, 204, 21); // training: "go here" (decision 0038)
+    private static final Color ARROW_OUTLINE = Painter.rgba(10, 10, 10, 230);
+    private static final float ARROW_BOB_PIXELS = 8;
+    private static final double ARROW_BOB_HZ = 1.4;
     private static final Color EXIT_GUIDE = Painter.rgb(74, 222, 128); // same green as the exit on the minimap
     private static final Color PAW_READY = Painter.rgba(255, 255, 255, 46);
     private static final Color HEAL = Painter.hex(0x4ADE80);       // Treat's effect: green means "better"
@@ -114,6 +121,7 @@ public class GamePanel extends BaseScreen {
     private final Painter painter;
     private final HudPanel hud;
     private final ObjectivePanel objectivePanel;
+    private final MinimapCard minimapCard;
     private final ObjectiveTracker objectives;
     private final Table tutorialCard;
     private final Label tutorialStep;
@@ -176,7 +184,6 @@ public class GamePanel extends BaseScreen {
     private double endSecondsLeft;  // ENDING: time left before the result screen
     private double idleSeconds;     // how long nothing has moved forward (for the radio hint)
     private double radioSecondsLeft; // the rescuer is on the radio to backup
-    private final List<BackupTeam> backupTeams = new ArrayList<>(); // stretcher teams on their way
     private final List<HealEffect> heals = new ArrayList<>();       // Treat's effects on the map
     private final List<double[]> sprays = new ArrayList<>();        // {row, col, age}: fire just put out
     private int lastProgressMark;
@@ -188,6 +195,7 @@ public class GamePanel extends BaseScreen {
         this.painter = game.getPainter();
         this.hud = new HudPanel(style, this);
         this.objectivePanel = new ObjectivePanel(style);
+        this.minimapCard = new MinimapCard(style, this);
         this.objectives = new ObjectiveTracker();
         this.tutorialStep = style.pixelLabel(" ", 8, UiStyle.TEXT_SECONDARY);
         this.tutorialPrompt = style.label(" ", UiStyle.TEXT);
@@ -224,10 +232,11 @@ public class GamePanel extends BaseScreen {
         this.shakeRandom = new Random();
         this.state = GameState.MENU;
 
-        // Left: the map area, with the objectives top left, the pause card in the
-        // middle and messages near the bottom. Right: a 1 px line and the HUD.
+        // Left: the map area, with the minimap top left, the pause card in the middle,
+        // messages near the bottom and the next step bottom right (decision 0037).
+        // Right: a 1 px line and the HUD.
         Table mapArea = new Table();
-        mapArea.add(objectivePanel).left().top().pad(16).row();
+        mapArea.add().height(16).row(); // (the minimap floats on its own layer, below)
         Stack middle = new Stack(); // the chapter title and the pause card share the middle
         middle.add(chapterCard);
         Table pauseCentred = new Table(); // a Stack stretches its children; this keeps the card its own size
@@ -246,7 +255,20 @@ public class GamePanel extends BaseScreen {
         bottom.add(lessonAtBottom);
         mapArea.add(bottom).padBottom(8).row();
         mapArea.add(toast).padBottom(32);
-        root.add(mapArea).width(VIEW_WIDTH).expandY().fillY();
+        // The corner cards float on their own layers, so they never push the rest
+        // out of the window: the minimap top left, the next step bottom right, just
+        // above the line where messages show.
+        Table mapCorner = new Table();
+        mapCorner.setTouchable(Touchable.disabled);
+        mapCorner.top().left().add(minimapCard).pad(16);
+        Table nextStepCorner = new Table();
+        nextStepCorner.setTouchable(Touchable.disabled);
+        nextStepCorner.bottom().right().add(objectivePanel).padRight(16).padBottom(OBJECTIVE_BOTTOM);
+        Stack mapLayers = new Stack();
+        mapLayers.add(mapArea);
+        mapLayers.add(mapCorner);
+        mapLayers.add(nextStepCorner);
+        root.add(mapLayers).width(VIEW_WIDTH).expandY().fillY();
         root.add(new Image(style.solid(UiStyle.BORDER))).width(1).fillY();
         root.add(hud).width(HudPanel.WIDTH - 1).fillY();
 
@@ -425,7 +447,7 @@ public class GamePanel extends BaseScreen {
         level = LevelData.forLevel(levelNumber);
         board = loader.load(level, new Random()); // new Random(): survivors in different spots each time
         turns = new TurnManager(board, new HazardManager(level), level);
-        hud.setBoard(board);
+        minimapCard.setBoard(board);
         findExit();
         tutorial = level.isTutorial() ? new Tutorial() : null;
         if (tutorial != null) {
@@ -455,7 +477,6 @@ public class GamePanel extends BaseScreen {
         objectivePanel.setAllowed(true);
         idleSeconds = 0;
         radioSecondsLeft = 0;
-        backupTeams.clear();
         fireDemoDone = false;
         lastProgressMark = objectives.getProgressMark(board);
         movement.computeSight(board, active());
@@ -482,18 +503,28 @@ public class GamePanel extends BaseScreen {
         }
     }
 
-    /** True if the tile is on screen but (mostly) behind the objective card in the top-left. */
-    private boolean isUnderObjectives(int row, int col) {
-        if (!camera.isInView(row, col)) {
+    /** True if the tile is on screen and its centre is behind a corner card (the minimap or the next step). */
+    private boolean isUnder(Actor card, int row, int col) {
+        if (!card.isVisible() || !camera.isInView(row, col)) {
             return false;
         }
         // Scene2D measures from the bottom-left (y up); the map is drawn from the top-left (y down).
-        Vector2 corner = objectivePanel.localToStageCoordinates(new Vector2(0, 0));
-        float cardRight = corner.x + objectivePanel.getWidth();
-        float cardBottom = stage.getHeight() - corner.y;
+        Vector2 corner = card.localToStageCoordinates(new Vector2(0, 0));
+        float left = corner.x;
+        float right = corner.x + card.getWidth();
+        float bottom = stage.getHeight() - corner.y;
+        float top = bottom - card.getHeight();
         float tileCenterX = camera.toScreenX(col) + TILE_SIZE / 2f;
         float tileCenterY = camera.toScreenY(row) + TILE_SIZE / 2f;
-        return tileCenterX < cardRight && tileCenterY < cardBottom;
+        return tileCenterX > left && tileCenterX < right && tileCenterY > top && tileCenterY < bottom;
+    }
+
+    /** True if the rescuer, the exit or what training points at is behind the card: it goes see-through. */
+    private boolean isCovering(Actor card) {
+        Rescuer rescuer = active();
+        int[] marker = tutorial == null ? null : trainingMarker();
+        return isUnder(card, rescuer.getRow(), rescuer.getCol()) || isUnder(card, exitRow, exitCol)
+                || (marker != null && isUnder(card, marker[0], marker[1]));
     }
 
     /** Point out the exit while someone needs taking there, or once enough are saved to leave. */
@@ -599,10 +630,6 @@ public class GamePanel extends BaseScreen {
         }
         sprays.removeIf(spray -> spray[2] >= SPRAY_SECONDS);
         handleEvents(turns.takeEvents());
-        for (BackupTeam team : backupTeams) {
-            team.update(seconds);
-        }
-        backupTeams.removeIf(BackupTeam::isDone);
         radioSecondsLeft = Math.max(0, radioSecondsLeft - seconds);
         if (tutorial != null && tutorial.retryIfLost(board)) {
             sounds.play("denied");
@@ -701,8 +728,9 @@ public class GamePanel extends BaseScreen {
         // In training the tutorial card says what to do, so the objectives show no "next step".
         String next = tutorial == null ? objectives.getNextStep(board, turns) : null;
         objectivePanel.refresh(next);
-        // The card goes see-through while the exit is under it, so it never hides the way out.
-        objectivePanel.getColor().a = isUnderObjectives(exitRow, exitCol) ? COVERING_ALPHA : 1f;
+        // The corner cards go see-through while you, the exit or the marker is under them.
+        objectivePanel.getColor().a = isCovering(objectivePanel) ? COVERING_ALPHA : 1f;
+        minimapCard.setOpacity(isCovering(minimapCard) ? COVERING_ALPHA : 1f);
         if (tutorial != null) {
             refreshTraining();
         }
@@ -912,11 +940,9 @@ public class GamePanel extends BaseScreen {
         } else if (backupKey) {
             try {
                 checkNotChangingGear();
-                Survivor patient = active().findSurvivorNearby(board);
-                toast.show(active().callBackup(board));
+                toast.show(active().callBackup(board)); // TurnManager sends a stretcher team
                 sounds.play("radio");
                 radioSecondsLeft = RADIO_SECONDS;
-                backupTeams.add(new BackupTeam(patient, board, exitRow, exitCol));
                 if (tutorial != null) {
                     tutorial.onBackupCalled();
                 }
@@ -1292,6 +1318,10 @@ public class GamePanel extends BaseScreen {
                 case BACKUP_ARRIVED:
                     sounds.play("rescued");
                     continue; // the stretcher team and "Saved!" show it: no message
+                case BACKUP_BLOCKED:
+                    sounds.play("denied");
+                    toast.alert(event.getMessage());
+                    continue;
                 case HELP_CALL:
                     sounds.play("help_call");
                     break;
@@ -1389,6 +1419,7 @@ public class GamePanel extends BaseScreen {
     private void drawOverlay() {
         painter.begin(overlayCamera.combined);
         drawEdgeGlow();
+        drawBackupBlockers();
         drawHelpArrows();
         drawGuideArrow();
         if (state == GameState.PAUSED || state == GameState.BRIEFING || state == GameState.ENDING) {
@@ -1473,15 +1504,16 @@ public class GamePanel extends BaseScreen {
     }
 
     /**
-     * One thing pulses at a time: in training, what this step is about (white);
-     * otherwise the exit (green) while someone needs taking there.
+     * One thing pulses at a time: in training, what this step is about (yellow,
+     * with a bobbing arrow over it: decision 0038); otherwise the exit (green)
+     * while someone needs taking there. Training points the arrow at the exit too.
      */
     private void drawGuide() {
         int[] marker = trainingMarker();
         if (marker != null) {
-            drawBeacon(marker[0], marker[1], trainingMarkerLabel(), Color.WHITE);
+            drawBeacon(marker[0], marker[1], trainingMarkerLabel(), OBJECTIVE_ARROW, true);
         } else if (isGuidingToExit()) {
-            drawBeacon(exitRow, exitCol, "EXIT", EXIT_GUIDE);
+            drawBeacon(exitRow, exitCol, "EXIT", EXIT_GUIDE, tutorial != null);
         }
     }
 
@@ -1490,7 +1522,7 @@ public class GamePanel extends BaseScreen {
         int[] marker = trainingMarker();
         if (marker != null) {
             if (!camera.isInView(marker[0], marker[1])) {
-                drawEdgeArrow(marker[0], marker[1], trainingMarkerLabel(), Color.WHITE);
+                drawEdgeArrow(marker[0], marker[1], trainingMarkerLabel(), OBJECTIVE_ARROW);
             }
         } else if (isGuidingToExit() && !camera.isInView(exitRow, exitCol)) {
             drawEdgeArrow(exitRow, exitCol, "EXIT", EXIT_GUIDE);
@@ -1522,7 +1554,23 @@ public class GamePanel extends BaseScreen {
 
     /** A pulsing outline round one tile, with a label above it. */
     private void drawBeacon(int row, int col, String label, Color color) {
+        drawBeacon(row, col, label, color, false);
+    }
+
+    /** A pulsing outline and a label; with a pointer, a yellow arrow bobs between them. */
+    private void drawBeacon(int row, int col, String label, Color color, boolean pointer) {
         if (!camera.isInView(row, col)) {
+            return;
+        }
+        if (pointer) {
+            float x = camera.toMapX(col);
+            float y = camera.toMapY(row);
+            drawObjectiveArrow(x + TILE_SIZE / 2f, y - TILE_SIZE * 0.55f);
+            float pulse = (float) (0.5 - 0.5 * Math.cos(wallSeconds() * 2 * Math.PI));
+            Color edge = new Color(color.r, color.g, color.b, 0.5f + 0.5f * pulse);
+            float grow = 4 * pulse;
+            painter.outlineRect(edge, x - grow, y - grow, TILE_SIZE + 2 * grow, TILE_SIZE + 2 * grow, 3);
+            painter.text(label, color, x + TILE_SIZE / 2f, y - TILE_SIZE * 1.75f); // above the arrow
             return;
         }
         float pulse = (float) (0.5 - 0.5 * Math.cos(wallSeconds() * 2 * Math.PI));
@@ -1532,6 +1580,27 @@ public class GamePanel extends BaseScreen {
         float grow = 4 * pulse;
         painter.outlineRect(edge, x - grow, y - grow, TILE_SIZE + 2 * grow, TILE_SIZE + 2 * grow, 3);
         painter.text(label, color, x + TILE_SIZE / 2f, y - TILE_SIZE * 1.2f); // above a head and its "!" bubble
+    }
+
+    /**
+     * A big yellow arrow pointing down at what to do next, bobbing so the eye
+     * finds it without reading anything (Dan's playtest: "we ain't reading all that").
+     * tipY is where the tip rests; it bobs up from there.
+     */
+    private void drawObjectiveArrow(float centerX, float tipY) {
+        float bob = (float) (ARROW_BOB_PIXELS * (0.5 - 0.5 * Math.cos(wallSeconds() * 2 * Math.PI * ARROW_BOB_HZ)));
+        float tip = tipY - bob;
+        float half = 16;
+        float head = 20;
+        float stem = 8;
+        float stemHeight = 14;
+        float o = 3; // dark outline so it reads on any floor
+        painter.fillRect(ARROW_OUTLINE, centerX - stem / 2 - o, tip - head - stemHeight - o, stem + 2 * o,
+                stemHeight + o);
+        painter.fillPolygon(ARROW_OUTLINE, centerX, tip + o * 1.6f, centerX - half - o * 1.6f, tip - head - o * 0.6f,
+                centerX + half + o * 1.6f, tip - head - o * 0.6f);
+        painter.fillRect(OBJECTIVE_ARROW, centerX - stem / 2, tip - head - stemHeight, stem, stemHeight + 1);
+        painter.fillPolygon(OBJECTIVE_ARROW, centerX, tip, centerX - half, tip - head, centerX + half, tip - head);
     }
 
     /** For calls from off screen: an arrow at the edge of the view pointing towards them. */
@@ -1745,11 +1814,33 @@ public class GamePanel extends BaseScreen {
                 painter.image(flare, x + TILE_SIZE * 0.55f, y - TILE_SIZE * 0.1f, TILE_SIZE * 0.6f,
                         TILE_SIZE * 0.6f);
             }
-            String left = (int) Math.ceil(survivor.getBackupSecondsLeft()) + " s";
-            painter.textOnBox(left, UiStyle.TEXT, FLARE_BOX, x + TILE_SIZE * 0.85f, y + TILE_SIZE * 0.5f, 4);
+            StretcherTeam team = turns.getStretcherTeamFor(survivor);
+            double seconds = team == null ? CriticalSurvivor.BACKUP_SECONDS : team.getSecondsToArrive();
+            if (seconds < 0) {
+                painter.textOnBox("BLOCKED", UiStyle.WARNING, FLARE_BOX, x + TILE_SIZE * 0.85f,
+                        y + TILE_SIZE * 0.5f, 4);
+            } else {
+                painter.textOnBox((int) Math.ceil(seconds) + " s", UiStyle.TEXT, FLARE_BOX,
+                        x + TILE_SIZE * 0.85f, y + TILE_SIZE * 0.5f, 4);
+            }
         }
-        for (BackupTeam team : backupTeams) {
-            team.draw(painter, camera, assets, board, TILE_SIZE);
+        for (StretcherTeam team : turns.getStretcherTeams()) {
+            BackupTeam.draw(team, painter, camera, assets, board, TILE_SIZE);
+        }
+    }
+
+    /** Rubble or fire keeping a stretcher team out: it pulses orange, or an arrow points to it (decision 0036). */
+    private void drawBackupBlockers() {
+        for (StretcherTeam team : turns.getStretcherTeams()) {
+            int[] blocker = team.getBlocker();
+            if (blocker == null) {
+                continue;
+            }
+            if (camera.isInView(blocker[0], blocker[1])) {
+                drawBeacon(blocker[0], blocker[1], "BACKUP BLOCKED", UiStyle.WARNING);
+            } else {
+                drawEdgeArrow(blocker[0], blocker[1], "BACKUP", UiStyle.WARNING);
+            }
         }
     }
 

@@ -3,7 +3,6 @@ package rescuegrid.ui;
 import java.util.List;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ProgressBar;
@@ -24,7 +23,7 @@ import rescuegrid.model.rescuers.Rescuer;
 /**
  * The panel right of the map: time, next aftershock, survivors and the
  * objective checklist, team health, the abilities (dimmed while they can't be
- * used), who is with you, and the minimap. Everything has a label, so nothing
+ * used), who is with you, and the pause key. Everything has a label, so nothing
  * is told by colour alone. It only reads the game.
  */
 public class HudPanel extends Table {
@@ -32,7 +31,6 @@ public class HudPanel extends Table {
     public static final int WIDTH = 256;
 
     private static final float CONTENT_WIDTH = WIDTH - 48;
-    private static final float MAP_MAX_HEIGHT = 96;
     private static final double AFTERSHOCK_ALERT_SECONDS = 5.0;
     private static final int TEAM_SIZE = 3;
     private static final int MAX_SURVIVORS = 6;
@@ -70,10 +68,6 @@ public class HudPanel extends Table {
     private final Label carryingLabel;
     private final CarriedSurvivor follower;
     private final Label leadingLabel;
-    private final Minimap minimap;
-    private final IconSlot mapSlot;
-    private final Cell<IconSlot> mapCell;
-    private int mapScale = 4;
 
     public HudPanel(UiStyle style, BaseScreen screen) {
         setBackground(style.solid(UiStyle.BACKGROUND));
@@ -191,19 +185,11 @@ public class HudPanel extends Table {
         withYou.add(leadingLabel).padLeft(4);
         add(withYou).padTop(8).row();
 
-        // The minimap, sized to the level (see setBoard), with the pause key beside its heading.
-        Table mapHeading = new Table();
-        mapHeading.add(heading(style, "MAP")).expandX().left();
+        // The pause key. (The minimap moved to the top-left of the map view: MinimapCard.)
         Table pause = new Table();
         pause.add(style.keycap("ESC")).minWidth(32).height(24);
         pause.add(style.label("Pause", UiStyle.TEXT_SECONDARY)).padLeft(8);
-        mapHeading.add(pause).right();
-        add(mapHeading).width(CONTENT_WIDTH).padTop(SECTION_GAP).row();
-        minimap = new Minimap();
-        mapSlot = screen.icon((painter, x, y, size, assets) -> minimap.draw(painter, x, y, mapScale, assets),
-                ICON_SIZE);
-        mapCell = add(mapSlot).padTop(8);
-        row();
+        add(pause).padTop(SECTION_GAP).left().row();
         add().expandY();
     }
 
@@ -211,18 +197,6 @@ public class HudPanel extends Table {
         return style.pixelLabel(text, 8, UiStyle.TEXT_SECONDARY);
     }
 
-    /** A new level: the minimap gets the biggest whole-pixel scale that fits the panel. */
-    public void setBoard(GameBoard board) {
-        minimap.setBoard(board);
-        int byWidth = (int) ((CONTENT_WIDTH - 2) / board.getCols());
-        int byHeight = (int) ((MAP_MAX_HEIGHT - 2) / board.getRows());
-        mapScale = Math.max(1, Math.min(byWidth, byHeight));
-        float width = board.getCols() * mapScale;
-        float height = board.getRows() * mapScale;
-        mapSlot.setSize(width, height);
-        mapCell.size(width, height).padLeft((CONTENT_WIDTH - width) / 2);
-        invalidateHierarchy();
-    }
 
     /** Updates everything from the current game. Called every frame by GamePanel. */
     public void refresh(GameBoard board, Rescuer active, TurnManager turns, LevelData level,

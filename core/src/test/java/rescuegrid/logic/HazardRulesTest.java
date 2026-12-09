@@ -12,6 +12,7 @@ import rescuegrid.model.Direction;
 import rescuegrid.model.GameBoard;
 import rescuegrid.model.Survivor;
 import rescuegrid.model.rescuers.Rescuer;
+import rescuegrid.model.survivors.CriticalSurvivor;
 import rescuegrid.model.tiles.CrackedFloor;
 
 /**
@@ -24,9 +25,9 @@ class HazardRulesTest {
         return new LevelLoader().parse(rows);
     }
 
-    /** Decision 0027: stepping off the orange tiles really keeps you safe. */
+    /** Decisions 0027 and 0035: stepping off the orange tiles keeps you safe; staying on them downs the role. */
     @Test
-    void anAftershockOnlyHurtsWhoeverStandsOnATileThatFalls() {
+    void anAftershockOnlyDownsWhoeverStandsOnATileThatFalls() {
         GameBoard board = parse("#######", "#XP...#", "#..C..#", "#######");
         Rescuer rescuer = board.getActiveRescuer();
         rescuer.moveTo(1, 5);
@@ -38,7 +39,7 @@ class HazardRulesTest {
         Rescuer onIt = cracked.getActiveRescuer();
         onIt.moveTo(2, 3);
         new HazardManager(1L, 0.0).triggerAftershock(cracked, new ArrayList<>());
-        assertEquals(Rescuer.MAX_HEALTH - 1, onIt.getHealth(), "on the cracked floor: hurt");
+        assertTrue(onIt.isDowned(), "on the cracked floor: falling rock downs the role (decision 0035)");
         assertTrue(cracked.getTile(onIt.getRow(), onIt.getCol()).isWalkable(), "and pushed off the rubble");
     }
 
@@ -99,9 +100,10 @@ class HazardRulesTest {
             red.tickCondition();
         }
         red.callBackup();
-        for (int tick = 0; tick < 4; tick++) {
-            red.update(TurnManager.TICK_SECONDS);
-            red.tickCondition();
+        LevelData level = LevelData.forLevel(1);
+        TurnManager turns = new TurnManager(board, new HazardManager(1L, 0.0), level);
+        for (double t = 0; t < CriticalSurvivor.BACKUP_SECONDS + 1; t += 0.05) {
+            turns.update(0.05); // the stretcher team walks in (logic.StretcherTeam)
         }
         assertFalse(red.isLost());
         assertTrue(red.isRescued(), "the stretcher team got them out");

@@ -9,29 +9,30 @@ import rescuegrid.model.rescuers.Rescuer;
 
 /**
  * Red tag: too badly hurt to move. The Medic must stabilise them first, then
- * anyone can radio for backup (Q), and a stretcher team carries them out after
- * BACKUP_SECONDS. Their condition drains fast until they are stabilised.
+ * anyone can radio for backup (Q), and a stretcher team (logic.StretcherTeam)
+ * walks in and carries them out. Their condition drains fast until they are stabilised.
  */
 public class CriticalSurvivor extends Survivor {
 
+    /** How long the stretcher team takes to reach them when the way is clear. */
     public static final double BACKUP_SECONDS = 10.0;
 
     private static final Color RED = Painter.rgb(220, 50, 50);
     private static final Color BADGE = Painter.rgba(0, 0, 0, 190);
 
     private boolean stabilised;
-    private double backupSecondsLeft; // 0 = backup not called
+    private boolean backupCalled;
 
     public CriticalSurvivor(int row, int col, int ticksToLast) {
         super(row, col, ticksToLast);
         this.stabilised = false;
-        this.backupSecondsLeft = 0;
+        this.backupCalled = false;
     }
 
     @Override
     protected void goWith(Rescuer rescuer) throws InvalidMoveException {
         if (isBackupComing()) {
-            throw new InvalidMoveException("Backup arrives in " + (int) Math.ceil(backupSecondsLeft) + " s");
+            throw new InvalidMoveException("Backup is on the way. Leave them to the stretcher team");
         }
         if (!stabilised) {
             throw new InvalidMoveException("Critical: too hurt to move. The Medic must stabilise them (E)");
@@ -63,7 +64,7 @@ public class CriticalSurvivor extends Survivor {
         if (isBackupComing()) {
             throw new InvalidMoveException("Backup is already on the way");
         }
-        backupSecondsLeft = BACKUP_SECONDS;
+        backupCalled = true;
     }
 
     /**
@@ -77,18 +78,6 @@ public class CriticalSurvivor extends Survivor {
             return;
         }
         super.tickCondition();
-    }
-
-    /** Counts the backup down; when it reaches 0 the stretcher team has carried them out. */
-    @Override
-    public void update(double seconds) {
-        if (!isBackupComing() || isLost()) {
-            return;
-        }
-        backupSecondsLeft = Math.max(0, backupSecondsLeft - seconds);
-        if (backupSecondsLeft == 0) {
-            markRescued();
-        }
     }
 
     @Override
@@ -129,12 +118,7 @@ public class CriticalSurvivor extends Survivor {
 
     @Override
     public boolean isBackupComing() {
-        return backupSecondsLeft > 0;
-    }
-
-    @Override
-    public double getBackupSecondsLeft() {
-        return backupSecondsLeft;
+        return backupCalled && !isRescued() && !isLost();
     }
 
     /** Lying down instead of waving: they can't get up. */

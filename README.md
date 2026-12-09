@@ -52,7 +52,7 @@ A found survivor who is running out of time beeps and pulses red at 30 s and at 
 
 | Key | Action |
 |---|---|
-| WASD / arrow keys | Walk (hold to keep walking; a quick tap of a new direction just turns) |
+| WASD / arrow keys | Walk (hold to keep walking; the key pressed last wins) |
 | 1 / 2 / 3, Tab | Change role to Medic / Engineer / Dog Handler, or to the next one (takes 1 s) |
 | E | Special action on the tile you face (dashed outline) |
 | Q | Call backup for a stabilised critical survivor |

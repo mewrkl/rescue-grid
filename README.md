@@ -25,6 +25,8 @@ On a Mac, run the game through Gradle as above, not by running `Main` directly: 
 
 ## How to win a level
 
+**Fire extinguishers** hang on some walls: walk into one to take it, then press **F** facing fire to put out up to 3 tiles in a line.
+
 Every survivor has a **timer**: once you find them, their seconds left show under them (orange at 30 s, red at 10 s). The Medic's Treat gives them more time.
 
 The first time you press **Play**, the game asks whether to play the short **training level** first. It teaches everything one step at a time, starting with a test of each role's ability in the first room. After that, Play goes straight to Level 1, **Continue** picks up at the furthest level you have opened, and **Level Select** replays any level (including the training). **Options** has music and sound volume, fullscreen (or press F11) and a progress reset.
@@ -50,7 +52,7 @@ A found survivor who is running out of time beeps and pulses red at 30 s and at 
 
 | Key | Action |
 |---|---|
-| WASD / arrow keys | Walk (hold to keep walking) |
+| WASD / arrow keys | Walk (hold to keep walking; a quick tap of a new direction just turns) |
 | 1 / 2 / 3, Tab | Change role to Medic / Engineer / Dog Handler, or to the next one (takes 1 s) |
 | E | Special action on the tile you face (dashed outline) |
 | Q | Call backup for a stabilised critical survivor |

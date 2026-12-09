@@ -22,6 +22,23 @@ This document describes the game we are building, its rules, its class design, a
 >   - Furniture sits on the floor (the black boxes were a bug), tall pieces stand up, walking into furniture names it, and there are about half as many pieces (0026).
 >   - Level 1 gives survivors twice the time.
 >   - Fixed: the Medic treated the person following them instead of the red survivor in front.
+> - **A review of what was still unclear, and a bug hunt (2026-11-16):**
+>   - Aftershocks only hurt whoever stands on a falling tile (0027).
+>   - A level that can no longer be won ends at once (0028).
+>   - The training plays a real call for HELP from the trapped survivor (0029).
+>   - Cards now give each ability's recharge time and say that a downed role is out for the level.
+>   - **Bugs fixed:**
+>     - A red survivor could run out of time while backup was coming; the stretcher team now looks after them.
+>     - Fire could spread under the survivor following you.
+>     - A collapse could leave the follower standing on rubble.
+>     - A collapse could push one survivor onto another.
+> - **Treat is seen, and the training is shorter (2026-11-16):**
+>   - Every Treat shows green crosses and "+N s", and the Medic kneels (0030).
+>   - The training stops 6 times instead of about 11 (0031), and its text is about half as long.
+>   - The side panel says "2 inside · 3 saved · 1 lost", a death shows a red message with how many are still alive, and the end card and result screen say why the level ended (0032).
+>   - Survivors' timers count down second by second.
+>   - Fire extinguishers hang on some walls (map `Z`): walk into one, then F puts out up to 3 fires in a line, with a 4 s recharge (0033).
+>   - Walking no longer glides on after you let go: faster steps, an eased slide that finishes at once on release, and a quick tap that only turns (0034).
 > - New classes: `RescueTeam`, `MinorSurvivor`, `SeriousSurvivor`, `CriticalSurvivor`, `ObjectiveTracker`, `Objective`, `Tutorial`, `ObjectivePanel`, then `BackupTeam`, `TeamLineup`, `OptionsPanel` and `TrainingPromptPanel` (2026-11-16). `Survivor` is now abstract; `ScoreKeeper` was removed (decision 0018).
 
 > **What changed in v3 (2026-11-09): Swing → libGDX.** Our teacher asked us to use libGDX and libraries instead of Swing. The game rules, class names and OOP design are unchanged; only the window, drawing, input, sound and screens moved to libGDX. See section 3 and `decisions/0004`.
@@ -142,7 +159,7 @@ The order matters. Damage is applied before fire spreads, so you are only hurt b
 
 The team has three roles (decision 0007). **Only one is on the map at a time.** All share these stats:
 - **Health:** 5 *(tune)*
-- **Walk speed:** 1 tile every 0.15 s, or every 0.30 s while carrying a survivor *(tune)*
+- **Walk speed:** 1 tile every 0.10 s, or every 0.20 s while carrying a survivor *(tune)*. Letting go of the key finishes the slide within 0.04 s, and from standing a quick tap of a new direction only turns (decision 0034)
 
 Press 1, 2, 3 or Tab to **change role**. The new role takes over the same spot, facing, and anyone being carried or led, after a **1 s gear change** *(tune)* during which you can't move or act. Each role keeps **its own health and cooldown**; cooldowns keep recharging while a role is off the map. Fire and aftershocks only hurt the role on the map, so changing to a healthy role is a way to survive. The HUD shows all three health bars.
 
@@ -183,6 +200,7 @@ Press 1, 2, 3 or Tab to **change role**. The new role takes over the same spot, 
 - **Calls for help:** a survivor nobody has found calls for help every 6 s *(tune)* while the rescuer is within 12 tiles (through walls: you can hear them). The call shows as an expanding ring and "HELP!" where they are, even in the fog, or as an arrow at the edge of the screen if they are off screen, plus a short sound.
 - **Rescuing:** walking onto the Exit delivers the carried survivor and the follower at once.
 - If fire spreads onto a survivor lying on the floor, that survivor is lost. Carried and following survivors are safe from fire.
+- **Extinguishers** (2026-11-16, decision 0033): some walls carry one (map `Z`). Walking into it gives the team an extinguisher. F sprays up to 3 tiles ahead: every fire on the way becomes burnt floor, and the spray stops at a wall, furniture or rubble. It recharges for 4 s; a spray with no fire in reach costs nothing.
 
 ### 4.5 Aftershocks
 
@@ -195,17 +213,18 @@ Press 1, 2, 3 or Tab to **change role**. The new role takes over the same spot, 
 - When an aftershock happens:
   1. **Every CrackedFloor tile becomes Rubble.** This is the designed path-blocker.
   2. The up to 3 Floor tiles chosen at the warning become Rubble *(tune)*. They are chosen from tiles with no rescuer or survivor on them and not next to the Exit. A chosen tile that caught fire in the meantime stays fire, and one where a survivor was put down doesn't collapse.
-  3. The rescuer on the map takes 1 damage.
+  3. Anyone standing on a tile that just collapsed is pushed to a free walkable tile next to it (never onto someone else). The rescuer takes 1 damage for it. **Standing anywhere else is safe** (since 2026-11-16, decision 0027; before, every aftershock hurt the role on the map wherever they stood, which contradicted "step off the orange tiles").
   4. The countdown resets.
-- A cracked tile with a rescuer standing on it still collapses. The rescuer is pushed to a free neighbouring walkable tile, or takes 1 extra damage if there is none.
+- A tile with a rescuer standing on it still collapses. The survivor following them is moved off the rubble too; a survivor lying on the floor with no free tile next to them is buried (lost).
 - **Rubble never traps a level for good.** The Engineer can always clear it. A blocked path costs time, it is never a dead end.
 
 ### 4.6 End Conditions
 
 The end check runs every frame. The mission ends when:
 - the team **leaves through the exit**: once the target is reached, the active rescuer steps onto the Exit with empty hands (added 2026-11-09, see `decisions/0005`),
-- no survivors are left in the building (all rescued or lost), or
-- all three roles are downed.
+- no survivors are left in the building (all rescued or lost),
+- all three roles are downed, or
+- (outside training) too many were lost for the target to be reached, even by saving everyone still inside (since 2026-11-16, decision 0028; before, a lost level kept running).
 
 Leaving is refused before the target is reached; the HUD then says how many more are needed. After reaching the target the player chooses: leave now, or keep searching for the "everyone rescued" star.
 
@@ -292,9 +311,9 @@ The `Tutorial` class runs **11 strict steps in 4 chapters** (decisions 0011, 001
 
 *Chapter 1, Moving and roles* (Medic first since 2026-11-16, decision 0025)
 1. Walk: try two directions with W, A, S, D (or the arrows).
-2. You start as the Medic: a card explains the three roles and Treat, then **test it** on the marked dummy with E.
-3. Press 2 for the Engineer: a card explains it, then **test it**: clear the marked practice rubble with E.
-4. Press 3 for the Dog Handler: a card explains it, then stand on the marked spot by the taped door and sniff (E). The dog **really finds the green survivor** in the next room (scent passes taped doors and rubble, not sight).
+2. You start as the Medic: one card shows all three roles, a line each (decision 0031). Then **test Treat** on the marked dummy with E. The dummy has a practice timer that counts down like a survivor's. Treat makes it jump up by 24 s, with green crosses and "+24 s", and puts a bandage on it (decision 0030).
+3. Press 2 for the Engineer, then **test it**: clear the marked practice rubble with E.
+4. Press 3 for the Dog Handler, then stand on the marked spot by the taped door and sniff (E). The dog **really finds the green survivor** in the next room (scent passes taped doors and rubble, not sight).
 
 *Chapter 2, Rescuing*
 5. Gate `1` opens. Follow the call for help, walk into the minor survivor (they follow you, one at a time), and lead them to the EXIT.
@@ -304,20 +323,19 @@ The `Tutorial` class runs **11 strict steps in 4 chapters** (decisions 0011, 001
 7. Gate `2` opens. Stabilise the critical survivor as the Medic, then call backup with Q (Q unlocks once they are stabilised).
 
 *Chapter 4, Search against the clock*
-8. Gate `3` opens. **The clock starts.** Walk along the hall sniffing with the Dog Handler until the dog finds who is behind the rubble. The Engineer's E is locked during this step, so nobody can just dig at random.
+8. Gate `3` opens. **The clock starts** (one card: timers and fire). Sniff with the Dog Handler from the hall door: the hidden survivor is just below it, so the first sniff finds them (since 2026-11-16, decision 0031). The Engineer's E is locked during this step, so nobody can just dig at random.
 9. Clear that room's rubble as the Engineer.
 10. An aftershock collapses floor near you: step off the orange tiles (it never collapses a doorway or one-tile corridor). Then carry the survivor out.
 11. Leave.
 
 **Stop-and-read cards (decision 0025).**
 - Before each new thing, the game freezes, the camera glides to it, and a card with a picture explains it. Enter carries on, and a key held from walking can't skip it. Each card shows once.
-- The things that get a card:
-  - each role;
+- The things that get a card (6 since decision 0031):
+  - the three roles, on one card;
   - each survivor type, as soon as they come into sight;
-  - fire, which visibly spreads one tile while the card is up;
-  - the timers, when the clock starts;
-  - the one the dog finds;
+  - timers and fire together when the hall opens; the fire visibly spreads one tile while the card is up;
   - the aftershock: the floor about to fall flashes, and the countdown starts after Enter.
+- Each card is a line or two on what the thing is, then one line on what to do. The prompt at the bottom is one line.
 - `Tutorial` queues a `Lesson`; `GamePanel` shows it in `GameState.LESSON`.
 
 Each test step works the same way: the card first says which number to press, and only once you are that role does it say "Test your ability now" and mark the target. Each role's E is unlocked for its own test step, locked again afterwards, and unlocked for good at the step that uses it for real.
@@ -581,7 +599,8 @@ These classes and their roles were promised in our proposal. Keep the names.
   - `boolean canStep()` and `boolean canUseSpecial()`
   - `void startCooldown()`
   - `void takeDamage(int amount)`, `boolean isDowned()`
-  - `double getStepDelay()`: 0.15 normally, 0.30 when carrying
+  - `double getStepDelay()`: 0.10 normally, 0.20 when carrying
+  - `finishSlide()`: the key came up, so the picture finishes its slide within 0.04 s (the next step still waits)
   - `pickUp(Survivor s)`, `lead(Survivor s)`, `Survivor dropSurvivor()`, `Survivor deliverSurvivor()`, `int deliverAll()` (carried + follower)
   - `void takeOver(Rescuer previous)`: used when changing role; copies the position, facing and step in progress, and takes over the carried survivor and the follower
   - `Survivor findSurvivorNearby(GameBoard board)` (own tile, else the faced tile) and `String callBackup(GameBoard board)`: the Q key, the same for every role
@@ -833,7 +852,7 @@ Every milestone must compile and run. Build a thin working version first, then a
 
 > **Status (2026-11-15):** Weeks 1–4 are built on libGDX, except the sprites:
 > - The whole game is playable, from the menu through the training level and all three levels, with placeholder art, sound and music.
-> - 95 JUnit tests cover the rules (`gradlew test`), including a full play-through of the training, a balance check of every level, the stars, the saved progress and the low-time warnings.
+> - 118 JUnit tests cover the rules (`gradlew test`), including a full play-through of the training, a balance check of every level, the stars, the saved progress and the low-time warnings.
 > - Added after the first playtest (2026-11-09): a survivor counter in the HUD, leaving through the exit once the target is reached, and random survivor spots.
 > - Added after the teacher's feedback (2026-11-15): one rescuer who changes role, triage survivor types with backup, trapped survivors, start at the exit with grouped survivors, calls for help, the objective checklist, and the training level.
 > - Sprites built 2026-11-16 (section 10, decision 0016).

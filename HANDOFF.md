@@ -173,6 +173,68 @@ Acted on the teacher's feedback from the first showing. Everything is committed 
       - The yellow card kept saying "walk into them" while carrying; it now says "Carry them to the EXIT".
     - **Automation note:** a card ignores Enter for its first 0.6 s, so scripted runs must wait before pressing it.
 
+14. **What was still unclear, plus a bug hunt** (2026-11-16, decisions 0027–0029, 102 tests pass):
+    - **Aftershocks** only hurt whoever stands on a falling tile (`HazardManager.pushPeopleOffRubble`). Before, every aftershock hurt the role on the map, while every message said "step off the orange tiles" (0027).
+    - **A lost level ends:** `TurnManager.isTargetOutOfReach` (not in training) (0028).
+    - **The training's call for HELP:** the trapped survivor calls at the yellow step, and only them (`TurnManager.setOnlyCaller`), with the card "A CALL FOR HELP" (0029).
+    - **Text:**
+      - The role cards give the recharge times (4 / 3 / 8 s, a miss 2 s).
+      - The red card says they lose time 3x as fast until stabilised.
+      - The fire card explains health and that a downed role is out for the level.
+      - Level 1's briefing mentions cracked floor.
+      - The tip "bar runs low" became "seconds run low".
+    - **Bugs** (the bug-hunter skill, each reproduced by a probe first; tests in `HazardRulesTest`):
+      - A red survivor called with less than 10 s left was lost while backup was coming (`CriticalSurvivor.tickCondition`).
+      - Fire spread onto the follower's tile, which the plan says can't happen.
+      - Collapses left the follower on rubble, and could push one survivor onto another (`HazardManager.isWithRescuer`, `findFreeNeighbour`).
+    - **Not seen in the real game yet:** the HELP card and the new aftershock rule.
+15. **Shorter training text** (2026-11-16, a friend's playtest: "less words, the long paragraphs could be summarized"):
+    - Every card is now one or two short lines saying what the thing is, then one line saying what to do. Every prompt is one line.
+    - The training's text is about half as long as before (about 900 words to about 460).
+    - The recharge times came off the role cards again; the HUD shows "recharging".
+16. **Treat is seen working, and the training stops less** (2026-11-16, decisions 0030–0031, 103 tests pass):
+    - **The dummy:** it has a practice timer (`TrainingDummy`: 20 s, counting from its test, never below 5 s). Treat adds 24 s and a bandage.
+    - **Every Treat:** green crosses and "+N s" rise (`GamePanel.showHealing` and `drawHeals`), the timer flashes green, and the Medic kneels (`Rescuer.startKneel`).
+    - **New hooks:**
+      - `Tile.update`, `getPracticeSeconds` and `treat`;
+      - `GameBoard.updateTiles`;
+      - `Rescuer.getLastHelped`.
+    - **Bug found while checking it in the game** (bug-hunter): the kneel cropped the wrong rows, and the Medic vanished. Sprite frames are stored flipped (y-down), so a frame's region starts at its bottom edge. Cropping now flips a copy back first. No other code crops frames.
+    - **Six stops instead of about 11:**
+      - one card for the three roles;
+      - one card for timers and fire;
+      - no "found by scent" or HELP card;
+      - the hidden survivor moved to (11, 28), so the first sniff from the hall door finds them.
+    - **Seen in the real game** (my own window, test save): the roles card, the dummy's timer (orange 20 s), "+24 s" with crosses and the bandage, and the kneel.
+    - **Not seen in the game yet:** the merged timers and fire card, and the new hidden survivor spot.
+17. **Who is alive, saved and lost, in words** (2026-11-16, decision 0032, 104 tests pass):
+    - **Side panel:** "4 inside · 0 saved · 0 lost" (lost in red). A lost box is red with a cross and pulses for 2 s (`HudPanel.flashLost`).
+    - **A death:** a red message for 5 s with the count ("…: 3 still alive inside", `Toast.alert`).
+    - **End card and result screen:** they say why the level ended (`MissionReport.describeEnd`).
+    - **Seen in the real game** (Level 1, standing still): the count line, the red box, the death message, and the result line "Too many were lost to save 3: 0 saved, 2 lost, 2 still inside". The end card flashed past between snapshots.
+    - **Screenshots:** window capture (PrintWindow) came back all white this time, so I used a temporary in-game framebuffer dump. It has been removed (grep DIAG = 0).
+    - **Noticed, not changed:** in Level 1 the fire reached a survivor nobody had found yet at 0:54. Worth a look in the balance test, which only checks until the first aftershock.
+18. **Timers count by the second; fire extinguishers** (2026-11-16, decision 0033, 114 tests pass):
+    - **Timers:** `TurnManager.getSecondsLeft` now takes off the time already gone in the current world tick. The seconds under a survivor count 114, 113, … instead of jumping 3 at a time, and still reach 0 exactly when they are lost. Seen in the game.
+    - **Extinguishers:**
+      - `ExtinguisherWall` (map `Z`, allowed on the border); walking into it gives the team an `Extinguisher`.
+      - F sprays up to 3 fires in a line, stopping at walls and furniture, with a 4 s recharge. Q and F share a side-panel row.
+      - There's a new `spray.wav`; every other sound came out byte-identical.
+      - Placed at L1 (0,25), L2 (9,30), L3 (0,21) and (7,10), and the training (6,24). F works in training from the hall on.
+      - Tests: `ExtinguisherTest`. `LevelBalanceTest` and `FurnitureAndWallsTest` now know `Z`.
+    - **Seen in the game** (Level 1): the extinguisher on the wall, picking it up (empty bracket and message), a spray putting out 2 fires with puffs, "No fire in front of you", and the Q/F row.
+    - **Not seen:** the training's line about the extinguisher, and How to Play's new rows.
+19. **Walking stops when you let go** (2026-11-16, decision 0034, 118 tests pass):
+    - **Cause:** a step commits to the next tile, and its slide (0.15 s, 0.30 s carrying) played out after the key came up. A probe measured up to 0.8 tile and 133 ms of glide. Each step also took 10 frames instead of 9 because of rounding.
+    - **Fix:**
+      - Steps take 0.10 s (0.20 s carrying).
+      - The slide is eased out.
+      - `Rescuer.finishSlide()` ends the slide within 0.04 s when the key comes up; only the picture hurries.
+      - Leftover frame time carries into the next step.
+      - From standing, a new direction held under 0.1 s only turns (`GamePanel.handleMovement`).
+    - **Tests:** `MovementFeelTest` (pace, no glide, tapping no faster than holding, eased start).
+    - **Seen in the game:** a 40 ms tap turned the Medic without stepping, and a 400 ms hold walked 4 tiles. The feel of the eased slide still needs a hand playtest.
+
 ## IN PROGRESS
 Nothing half-done.
 
@@ -197,6 +259,14 @@ Nothing half-done.
 - 0024: Continue, and ask about training once (plus Options and a real pause menu).
 - 0025: the training stops to explain each new thing; the dog test really finds someone.
 - 0026: furniture reads as furniture (on the floor, tall pieces standing, bump names, fewer pieces).
+- 0027: aftershocks only hurt whoever stands on a tile that falls.
+- 0028: a level that can no longer be won ends at once.
+- 0029: the training plays a real call for help (from the trapped survivor).
+- 0030: Treat is seen working (dummy timer, "+N s", crosses, kneel).
+- 0031: the training has fewer stops (6 cards).
+- 0032: who is alive, saved and lost is said in words (side panel, death message, end reason).
+- 0033: fire extinguishers hang on walls; F sprays a line of 3 (recharge only).
+- 0034: walking stops when you let go (faster steps, quick finish, ease-out, tap to turn).
 - Untested numbers (need a playtest, all marked *(tune)* in the plan):
   - targets 3 / 4 / 4 out of 4 / 5 / 6 survivors;
   - drain 1 / 2 / 3 points per tick (1 once stabilised);
@@ -210,7 +280,7 @@ Nothing half-done.
 
 ## READ FIRST
 - `RESCUE_GRID_PLAN.md`: the "What changed in v4" box at the top, then sections 4.3, 4.4 and 5.
-- `decisions/0007`–`0026`.
+- `decisions/0007`–`0034`.
 
 ## GOTCHAS
 - **Test runs and the real save:** the game reads `~/.prefs/rescuegrid`. Run with `RESCUEGRID_SAVE_DIR=<some folder>` so a test never changes the player's progress or opens in their fullscreen.

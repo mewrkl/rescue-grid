@@ -35,10 +35,27 @@ public class RescueTeam {
         members.add(rescuer);
     }
 
+    private Extinguisher extinguisher; // null until one is taken from a wall
+
+    /** The team took a fire extinguisher from a wall: every role can use it (F). */
+    public void giveExtinguisher() {
+        if (extinguisher == null) {
+            extinguisher = new Extinguisher();
+        }
+    }
+
+    /** The team's extinguisher, or null if they haven't found one. */
+    public Extinguisher getExtinguisher() {
+        return extinguisher;
+    }
+
     /** Called every frame: cooldowns recharge for every role, even the ones off the map. */
     public void tick(double seconds) {
         for (Rescuer member : members) {
             member.tick(seconds);
+        }
+        if (extinguisher != null) {
+            extinguisher.tick(seconds);
         }
         gearChangeLeft = Math.max(0, gearChangeLeft - seconds);
     }

@@ -15,6 +15,7 @@ import rescuegrid.model.rescuers.Engineer;
 import rescuegrid.model.rescuers.Medic;
 import rescuegrid.model.tiles.CrackedFloor;
 import rescuegrid.model.tiles.Exit;
+import rescuegrid.model.tiles.ExtinguisherWall;
 import rescuegrid.model.tiles.Fire;
 import rescuegrid.model.tiles.Rubble;
 
@@ -69,6 +70,7 @@ public class HowToPlayPanel extends BaseScreen {
         keyRow(column, "Next role", "TAB");
         keyRow(column, "Use ability on the tile you face", "E");
         keyRow(column, "Call backup for a critical survivor", "Q");
+        keyRow(column, "Spray an extinguisher (take one from a wall)", "F");
         keyRow(column, "Pause menu", "ESC");
         keyRow(column, "Fullscreen", "F11");
         return column;
@@ -117,8 +119,9 @@ public class HowToPlayPanel extends BaseScreen {
         Table column = heading("THE BUILDING");
         iconRow(column, new Exit(0, 0), "Exit", "Bring survivors here to save them.");
         iconRow(column, new Fire(0, 0), "Fire", "Spreads and burns anyone next to it.");
-        iconRow(column, new CrackedFloor(0, 0), "Cracked floor", "Collapses in an aftershock. Tiles about to fall flash orange.");
+        iconRow(column, new CrackedFloor(0, 0), "Cracked floor", "Collapses in an aftershock. Tiles about to fall flash orange: step off them.");
         iconRow(column, new Rubble(0, 0), "Rubble", "Blocks the way until cleared.");
+        iconRow(column, new ExtinguisherWall(0, 0), "Extinguisher", "On some walls. Walk into it to take it.");
         return column;
     }
 

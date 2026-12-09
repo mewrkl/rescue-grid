@@ -74,6 +74,41 @@ public class MissionReport {
         return success && goalsMet[index];
     }
 
+    /**
+     * Why the level ended, with who was saved and lost, e.g. "Nobody is left
+     * inside: 4 saved, 2 lost". Used by the end card and the result screen, so
+     * a level never just stops without saying why.
+     */
+    public static String describeEnd(GameBoard board, LevelData level) {
+        int saved = board.getRescuedCount();
+        int lost = board.getLostCount();
+        int inside = board.getStillInsideCount();
+        String counts = countWords(saved, lost, inside);
+        if (board.getTeam().isWipedOut()) {
+            return "All three roles went down: " + counts;
+        }
+        if (inside == 0) {
+            return lost == 0 ? "Everyone is out of the building: " + counts
+                    : "Nobody is left inside: " + counts;
+        }
+        if (saved + inside < level.getTarget()) {
+            return "Too many were lost to save " + level.getTarget() + ": " + counts;
+        }
+        return "You left by the EXIT: " + counts;
+    }
+
+    /** "4 saved, 2 lost, 1 still inside", leaving out the parts that are 0 (saved is always said). */
+    public static String countWords(int saved, int lost, int inside) {
+        StringBuilder words = new StringBuilder(saved + " saved");
+        if (lost > 0) {
+            words.append(", ").append(lost).append(" lost");
+        }
+        if (inside > 0) {
+            words.append(", ").append(inside).append(" still inside");
+        }
+        return words.toString();
+    }
+
     /** Why the mission failed, or null if it didn't. */
     public String getFailReason() {
         if (success) {
@@ -96,7 +131,7 @@ public class MissionReport {
                     + "and the Medic's Treat (1, E) gives someone more time.";
         }
         if (!goalsMet[1]) {
-            return "Tip: rescue all " + total + " for the next star. When someone's bar runs low, "
+            return "Tip: rescue all " + total + " for the next star. When someone's seconds run low, "
                     + "the Medic's Treat (1, E) gives them more time.";
         }
         if (!goalsMet[2]) {

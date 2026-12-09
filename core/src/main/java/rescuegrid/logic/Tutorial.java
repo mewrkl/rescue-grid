@@ -135,6 +135,11 @@ public class Tutorial {
         return false;
     }
 
+    /** F (the extinguisher) works from the hall on, where the fire is. */
+    public boolean canUseExtinguisher() {
+        return step >= SEARCH;
+    }
+
     /** Q works once the red survivor has been stabilised. */
     public boolean canCallBackup() {
         return step > RED || (step == RED && treated);
@@ -187,7 +192,7 @@ public class Tutorial {
         }
         follow(board, turns);
         part = partOf(board, turns);
-        queueLessons(board);
+        queueLessons(board, turns);
     }
 
     // ----- Stop-and-read cards (decision 0025) -----
@@ -209,25 +214,12 @@ public class Tutorial {
     }
 
     /** Before each new thing: the role you just became, the survivor you can now see, and so on. */
-    private void queueLessons(GameBoard board) {
-        if (step == TRY_MEDIC && activeRole == MEDIC) {
-            tell(Lesson.Picture.MEDIC, "THE MEDIC (1)",
-                    "You are one rescuer with three roles: Medic (1), Engineer (2) and Dog Handler (3). Each has "
-                    + "its own ability on E. You start as the MEDIC: Treat gives an injured survivor more time "
-                    + "and stabilises a red (critical) one. It works when you face a survivor, or while you "
-                    + "carry or lead one. Test it now on the training dummy.", null, null);
-        }
-        if (step == TRY_ENGINEER && activeRole == ENGINEER) {
-            tell(Lesson.Picture.ENGINEER, "THE ENGINEER (2)",
-                    "Clears rubble that blocks the way, and lifts debris off trapped survivors. E works when "
-                    + "you face rubble or a trapped survivor. Test it now on the marked rubble.", null, null);
-        }
-        if (step == TRY_DOG && activeRole == DOG_HANDLER) {
-            tell(Lesson.Picture.DOG_HANDLER, "THE DOG HANDLER (3)",
-                    "The dog smells hidden people up to 8 steps away, even through rubble and taped doors. E "
-                    + "works anywhere: use it when you don't know where people are. Faint paw prints show how "
-                    + "far it reaches. Test it now: stand on the marked spot by the door and press E.",
-                    null, null);
+    private void queueLessons(GameBoard board, TurnManager turns) {
+        if (step == TRY_MEDIC) {
+            tell(Lesson.Picture.ROLES, "ONE RESCUER, THREE ROLES",
+                    "1 Medic: E gives a survivor more time.\n"
+                    + "2 Engineer: E clears rubble and frees trapped people.\n"
+                    + "3 Dog Handler: E sniffs out hidden people.", null, null);
         }
         for (Survivor survivor : board.getSurvivors()) {
             if (!survivor.isWaiting() || !board.isVisible(survivor.getRow(), survivor.getCol())) {
@@ -236,19 +228,18 @@ public class Tutorial {
             int[] spot = {survivor.getRow(), survivor.getCol()};
             if (survivor.getInjuryName().equals("Minor")) {
                 tell(Lesson.Picture.MINOR, "GREEN TAG: MINOR INJURY",
-                        "They can walk. Walk into them and they follow you. Lead them to the EXIT, the green "
-                        + "door where you started. Only one person can follow you at a time.", spot, "GREEN TAG");
+                        "They can walk. Walk into them and they follow you.\n"
+                        + "Lead them to the green EXIT.", spot, "GREEN TAG");
             } else if (survivor.isTrapped()) {
                 tell(Lesson.Picture.TRAPPED, "YELLOW TAG, TRAPPED",
-                        "A serious injury: they can't walk, and debris pins them down. First the Engineer faces "
-                        + "them and presses E to lift the debris. Then walk into them to carry them to the EXIT "
-                        + "(carrying is slower). You can carry one person and lead one at the same time.",
+                        "They can't walk, and debris pins them down.\n"
+                        + "Engineer (2): face them, press E. Then walk into them to carry them out.",
                         spot, "TRAPPED");
             } else if (survivor.getInjuryName().equals("Critical")) {
                 tell(Lesson.Picture.CRITICAL, "RED TAG: CRITICAL",
-                        "Too hurt to move, so nobody can carry them. The Medic faces them and presses E to "
-                        + "stabilise them. Then anyone presses Q next to them to call backup: a stretcher team "
-                        + "comes from the EXIT and carries them out, so you can keep going.", spot, "RED TAG");
+                        "Too hurt to move, and losing time fast.\n"
+                        + "Medic (1): face them, press E. Then press Q: a stretcher team carries them out.",
+                        spot, "RED TAG");
             }
         }
         if (step >= SEARCH) {
@@ -279,11 +270,10 @@ public class Tutorial {
     }
 
     private void tellFire(int[] fire) {
-        tell(Lesson.Picture.FIRE, "FIRE SPREADS",
-                "Watch: fire spreads to the floor next to it. In real levels it keeps spreading through "
-                + "the rooms every few seconds, then burns out and leaves burnt floor. It hurts whoever "
-                + "stands next to it (only the role on the map gets hurt, so changing role can save "
-                + "you), and it can reach survivors. Walk around it, and get people away from it.",
+        tell(Lesson.Picture.FIRE, "TIMERS AND FIRE",
+                "From now on the seconds under each survivor count down. At 0, they're lost.\n"
+                + "Fire spreads and hurts anyone next to it. Walk around it, or put it out:\n"
+                + "walk into a red extinguisher on a wall, then F sprays the fire in front.",
                 fire, "FIRE");
     }
 
@@ -399,8 +389,13 @@ public class Tutorial {
                 break;
             case YELLOW:
                 focus = null;
+                // The trapped survivor behind the rubble calls for HELP, and only them.
+                turns.setOnlyCaller(firstTrapped(board));
+                turns.setHelpCallsOn(true);
                 break;
             case RED:
+                turns.setHelpCallsOn(false);
+                turns.setOnlyCaller(null);
                 openGate(board, CRITICAL_ROOM_GATE);
                 focus = firstNeedingBackup(board);
                 break;
@@ -409,27 +404,15 @@ public class Tutorial {
                 turns.setSurvivorsWeaken(true);
                 focus = firstSurvivor(board, false); // the one nobody has seen yet
                 rememberCheckpoint(board);
-                tell(Lesson.Picture.CLOCK, "EVERY SURVIVOR HAS A TIMER",
-                        "From now on survivors get weaker. Each one you find shows the seconds they have left "
-                        + "under them: orange at 30 s, red at 10 s. At 0 they don't make it. The Medic's Treat "
-                        + "gives them more time. In real levels the timers run from the very start, and people "
-                        + "you haven't found call HELP when you are close.", null, null);
                 tellAboutFire(board); // the hall's fire, shown when the hall opens (it may be out of sight)
                 break;
             case DIG:
-                if (focus != null) {
-                    tell(Lesson.Picture.SERIOUS, "FOUND BY SCENT",
-                            "The dog found someone behind the rubble. They are a yellow tag: they can't walk. "
-                            + "Clear the marked rubble with the Engineer, then carry them to the EXIT before "
-                            + "their time runs out.", new int[] {focus.getRow(), focus.getCol()}, "FOUND");
-                }
                 break;
             case BRING_OUT:
                 turns.startAftershockNear(rescuer.getRow(), rescuer.getCol()); // counts down after the card
                 tell(Lesson.Picture.AFTERSHOCK, "AFTERSHOCK!",
-                        "The ground is about to shake again. The floor flashing orange will collapse into "
-                        + "rubble: step off it before it falls, or whoever stands there gets hurt. In real "
-                        + "levels aftershocks keep coming, each with a warning like this.", null, null);
+                        "The orange floor is about to collapse.\n"
+                        + "Step off it, or you get hurt.", null, null);
                 break;
             default:
                 break;
@@ -584,76 +567,69 @@ public class Tutorial {
     public String getPrompt() {
         switch (step) {
             case WALK:
-                return "Walk with W A S D or the arrow keys. Hold a key to keep walking.";
+                return "Walk with W A S D or the arrow keys.";
             case TRY_MEDIC:
                 if (activeRole != MEDIC) {
-                    return "Press 1 to become the Medic.";
+                    return "Press 1 for the Medic.";
                 }
-                return "MEDIC: test your ability now. Face the marked training dummy and press E.";
+                return "Medic: face the dummy and press E. Watch its timer.";
             case TRY_ENGINEER:
                 if (activeRole != ENGINEER) {
-                    return "Treated! Now press 2 to become the Engineer.";
+                    return "Treated! Now press 2 for the Engineer.";
                 }
-                return "ENGINEER: test your ability now. Walk up to the marked rubble, face it and press E.";
+                return "Engineer: face the marked rubble and press E to clear it.";
             case TRY_DOG:
                 if (activeRole != DOG_HANDLER) {
-                    return "Rubble cleared! Now press 3 to become the Dog Handler.";
+                    return "Cleared! Now press 3 for the Dog Handler.";
                 }
                 if (practisedScent) {
-                    return "Too far: the scent reaches 8 steps. Stand on the marked spot by the door and press "
-                            + "E again.";
+                    return "Too far. Stand on the marked spot and press E.";
                 }
-                return "DOG HANDLER: test your ability now. Stand on the marked spot by the taped door and "
-                        + "press E: the dog will smell who is in the next room.";
+                return "Dog Handler: stand on the marked spot and press E to sniff.";
             case GREEN:
                 if (part == 0) {
-                    return "A door has opened. Someone is calling for HELP: go through the door and walk "
-                            + "towards the call.";
+                    return "Go through the door and follow the call for HELP.";
                 }
                 if (part == 1) {
-                    return "The door is open. Go to the person the dog found and walk into them: they "
-                            + "follow you.";
+                    return "Walk into the person the dog found.";
                 }
-                return "Lead them to the EXIT, the green door where you started. Follow the green EXIT marker.";
+                return "Lead them to the green EXIT.";
             case YELLOW:
                 if (part == 0) {
-                    return "The marked RUBBLE blocks the next room. Press 2 for the Engineer, walk up to it, "
-                            + "face it and press E.";
+                    return "Someone behind the marked rubble calls HELP. Engineer (2): clear it with E.";
                 }
                 if (part == 1) {
-                    return "The marked survivor is TRAPPED. As the Engineer, face them and press E to lift "
-                            + "the debris.";
+                    return "Engineer: face the trapped survivor and press E.";
                 }
                 if (part == 3) {
-                    return "Carry them to the EXIT: follow the green EXIT marker. Carrying is slower.";
+                    return "Carry them to the green EXIT.";
                 }
-                return "Yellow tag = serious injury: they can't walk. Walk into them to carry them to the EXIT.";
+                return "Walk into them to carry them.";
             case RED:
                 if (part == 0) {
-                    return "A door has opened. Red tag = critical: too hurt to move. "
-                            + "Press 1 for the Medic, face them and press E.";
+                    return "Medic (1): face the red survivor and press E.";
                 }
-                return "Stabilised! Now press Q next to them to call backup. A stretcher team carries them out, "
-                        + "so you can move on.";
+                return "Stabilised! Press Q next to them to call backup.";
             case SEARCH:
                 if (usedScent) {
-                    return "Nobody near here. Walk further along the hall and press E again: "
-                            + "the scent reaches 8 steps.";
+                    return "Nobody near here. Go further along the hall and press E again.";
                 }
-                return "The clock is running: survivors get weaker now. Someone is stuck in one of the rooms "
-                        + "below the hall, but you can't see through rubble. Press 3 for the Dog Handler, "
-                        + "walk along the hall and press E: the dog smells through rubble.";
+                return "Someone is hidden below the hall. Dog Handler (3): press E to sniff.";
             case DIG:
-                return "The dog found them! Press 2 for the Engineer and clear the marked rubble (E).";
+                return "The dog found them! Engineer (2): clear the marked rubble with E.";
             case BRING_OUT:
                 if (part == 0) {
-                    return "AFTERSHOCK coming! The orange tiles will collapse: step off them.";
+                    return "AFTERSHOCK! Step off the orange floor.";
                 }
-                return "Walk into them to carry them to the EXIT before their time runs out!";
+                return "Carry them to the EXIT before time runs out!";
             default:
-                return "Everyone is safe! In real levels the clock runs from the start, fire spreads and "
-                        + "aftershocks keep coming. Step onto the EXIT to finish.";
+                return "Everyone is safe! Step onto the EXIT to finish.";
         }
+    }
+
+    /** The training dummy's practice timer runs from the Medic's test on, not while learning to walk. */
+    public boolean isDummyCounting() {
+        return step >= TRY_MEDIC;
     }
 
     /** True from the moment survivors start to weaken. */

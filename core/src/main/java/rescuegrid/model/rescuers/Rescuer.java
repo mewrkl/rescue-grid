@@ -20,8 +20,11 @@ import rescuegrid.model.tiles.Tile;
 public abstract class Rescuer implements Drawable {
 
     public static final int MAX_HEALTH = 5;
-    public static final double STEP_DELAY = 0.15;       // seconds per tile
-    public static final double CARRY_STEP_DELAY = 0.30; // seconds per tile while carrying
+    public static final double STEP_DELAY = 0.10;       // seconds per tile
+    public static final double CARRY_STEP_DELAY = 0.20; // seconds per tile while carrying
+    /** Letting go of the key mid-step: the rest of the slide takes at most this long (decision 0034). */
+    public static final double FINISH_SECONDS = 0.04;
+    private static final double EASE = 0.5; // 0 = even speed; 1 = full ease-out (fast start, gentle stop)
 
     private static final double HURT_FLASH_SECONDS = 0.4;
     private static final Color SHADOW = Painter.rgba(0, 0, 0, 70);
@@ -38,9 +41,12 @@ public abstract class Rescuer implements Drawable {
     private Survivor follower;      // a minor survivor walking one tile behind
     private Direction facing;
     private double specialCooldown; // seconds until the special can be used again
-    private double moveTimer;       // seconds until the next step is allowed
+    private double moveTimer;       // seconds until the next step is allowed (below 0: time owed to the next step)
     private double stepDuration;    // how long the current step takes
+    private double slideLeft;       // seconds left of the sliding picture (can end before moveTimer)
+    private double slideLength;     // how long the whole slide takes
     private double hurtFlash;       // seconds left of the red "ouch" flash
+    private double kneelSeconds;    // seconds left kneeling (the Medic treating someone)
     private int stepCount;          // steps taken, so the walk alternates left and right foot
 
     public Rescuer(int row, int col) {
@@ -82,13 +88,37 @@ public abstract class Rescuer implements Drawable {
 
     /** Called every frame with the seconds since the last frame. */
     public void tick(double seconds) {
-        moveTimer = Math.max(0, moveTimer - seconds);
+        // A step that ends part-way through a frame keeps the leftover, so held walking
+        // keeps an even pace (one frame's worth at most; standing still owes nothing).
+        moveTimer = moveTimer > 0 ? moveTimer - seconds : 0;
+        slideLeft = Math.max(0, slideLeft - seconds);
         specialCooldown = Math.max(0, specialCooldown - seconds);
         hurtFlash = Math.max(0, hurtFlash - seconds);
+        kneelSeconds = Math.max(0, kneelSeconds - seconds);
+    }
+
+    public static final double KNEEL_SECONDS = 0.8;
+    private static final int KNEEL_PIXELS = 4; // how far the body drops
+
+    /** Kneels for a moment (the Medic treating someone). */
+    protected void startKneel() {
+        kneelSeconds = KNEEL_SECONDS;
+    }
+
+    public boolean isKneeling() {
+        return kneelSeconds > 0;
+    }
+
+    /**
+     * The survivor the last special action helped, for the effect on the map, or
+     * null (the Medic overrides it: the person just treated).
+     */
+    public Survivor getLastHelped() {
+        return null;
     }
 
     public boolean canStep() {
-        return moveTimer <= 0;
+        return moveTimer <= 1e-9; // rounding: 0.10 - 6 frames of 1/60 s is a hair above 0
     }
 
     public boolean canUseSpecial() {
@@ -118,7 +148,9 @@ public abstract class Rescuer implements Drawable {
         col = newCol;
         stepCount++;
         stepDuration = getStepDelay();
-        moveTimer = stepDuration;
+        moveTimer = stepDuration + Math.min(0, moveTimer); // the leftover from the last step
+        slideLength = stepDuration;
+        slideLeft = moveTimer;
         if (carriedSurvivor != null) {
             carriedSurvivor.moveTo(row, col);
         }
@@ -140,6 +172,8 @@ public abstract class Rescuer implements Drawable {
         stepCount = previous.stepCount;
         moveTimer = previous.moveTimer;
         stepDuration = previous.stepDuration;
+        slideLeft = previous.slideLeft;
+        slideLength = previous.slideLength;
         carriedSurvivor = previous.carriedSurvivor;
         follower = previous.follower;
         previous.carriedSurvivor = null;
@@ -184,12 +218,30 @@ public abstract class Rescuer implements Drawable {
         return prevCol + (col - prevCol) * stepProgress();
     }
 
-    /** 0.0 at the start of a step, 1.0 when it's finished. */
+    /**
+     * How far the picture has slid: 0.0 at the start of a step, 1.0 when it's there.
+     * Eased out: quicker at the start, so the rescuer answers the key at once.
+     */
     public double stepProgress() {
-        if (stepDuration <= 0) {
+        if (slideLength <= 0 || slideLeft <= 0) {
             return 1.0;
         }
-        return 1.0 - moveTimer / stepDuration;
+        double t = 1.0 - slideLeft / slideLength;
+        return t + EASE * t * (1.0 - t);
+    }
+
+    /**
+     * The player let go of the key: finish the slide within FINISH_SECONDS, from
+     * where it is now (no jump). Only the picture hurries; the next step still
+     * waits the full step time, so tapping is no faster than holding.
+     */
+    public void finishSlide() {
+        if (slideLeft <= FINISH_SECONDS) {
+            return;
+        }
+        double t = 1.0 - slideLeft / slideLength;
+        slideLeft = FINISH_SECONDS;
+        slideLength = FINISH_SECONDS / (1.0 - t);
     }
 
     public void takeDamage(int amount) {
@@ -362,6 +414,20 @@ public abstract class Rescuer implements Drawable {
             return;
         }
         float height = size * AssetManager.CHARACTER_PIXELS / AssetManager.TILE_PIXELS;
+        if (isKneeling()) {
+            // Kneeling: the body drops a few pixels and the legs fold under (the bottom rows are left out).
+            int rows = AssetManager.CHARACTER_PIXELS - KNEEL_PIXELS;
+            // Frames are stored flipped (y-down), so their region starts at the bottom edge:
+            // flip a copy back, take the top rows, and flip it again.
+            TextureRegion upper = new TextureRegion(image);
+            upper.flip(false, true);
+            upper.setRegion(upper.getRegionX(), upper.getRegionY(), AssetManager.TILE_PIXELS, rows);
+            upper.flip(false, true);
+            float upperHeight = size * rows / AssetManager.TILE_PIXELS;
+            painter.image(upper, x, y + size - upperHeight, size, upperHeight);
+            drawBadges(painter, x, y + size - upperHeight, size, assets);
+            return;
+        }
         painter.image(image, x, y + size - height, size, height);
         drawBadges(painter, x, y + size - height, size, assets);
     }

@@ -27,7 +27,7 @@ public class SoundManager implements Disposable {
     private static final String[] SOUND_KEYS = {
         "click", "switch", "step", "denied", "bark", "clear_rubble", "heal", "pickup", "rescued",
         "fire_spread", "aftershock_warning", "aftershock", "hurt", "downed", "survivor_lost",
-        "success", "failure", "radio", "help_call", "time_warning", "star"
+        "success", "failure", "radio", "help_call", "time_warning", "star", "spray"
     };
 
     private final HashMap<String, Sound> sounds;

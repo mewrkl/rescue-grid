@@ -14,6 +14,7 @@ import rescuegrid.graphics.Painter;
 import rescuegrid.logic.LevelData;
 import rescuegrid.logic.Objective;
 import rescuegrid.logic.TurnManager;
+import rescuegrid.model.Extinguisher;
 import rescuegrid.model.GameBoard;
 import rescuegrid.model.rescuers.DogHandler;
 import rescuegrid.model.rescuers.Engineer;
@@ -41,8 +42,13 @@ public class HudPanel extends Table {
     private static final float SECTION_GAP = 12;
     private static final float DIMMED = 0.5f;       // an action that can't be used right now
     private static final Color OPEN_BOX = Painter.rgba(255, 255, 255, 50);
+    private static final double LOST_FLASH_SECONDS = 2.0; // a box flashes red when someone is lost
 
     private final Label levelLabel;
+    private final Label insideCount;   // "2 inside · 3 saved · 1 lost", in words over the boxes
+    private final Label savedCount;
+    private final Label lostCount;
+    private long lostFlashUntil;       // System.nanoTime() until which the newest lost box flashes
     private final Label timeLabel;
     private final ProgressBar aftershockBar;
     private final Label aftershockSeconds;
@@ -59,6 +65,7 @@ public class HudPanel extends Table {
     private final Label abilityLabel;
     private final ProgressBar cooldownBar;
     private final Table backupRow;
+    private final Table sprayRow;
     private final CarriedSurvivor carried;
     private final Label carryingLabel;
     private final CarriedSurvivor follower;
@@ -94,6 +101,16 @@ public class HudPanel extends Table {
         survivorHeading.add(heading(style, "SURVIVORS")).expandX().left();
         survivorHeading.add(style.label("dashed = extra", UiStyle.TEXT_SECONDARY)).right();
         add(survivorHeading).width(CONTENT_WIDTH).padTop(SECTION_GAP).row();
+        insideCount = style.label("0 inside", UiStyle.TEXT);
+        savedCount = style.label("0 saved", UiStyle.TEXT);
+        lostCount = style.label("0 lost", UiStyle.TEXT_SECONDARY);
+        Table counts = new Table();
+        counts.add(insideCount);
+        counts.add(style.label("  ·  ", UiStyle.TEXT_SECONDARY));
+        counts.add(savedCount);
+        counts.add(style.label("  ·  ", UiStyle.TEXT_SECONDARY));
+        counts.add(lostCount);
+        add(counts).width(CONTENT_WIDTH).padTop(4).left().row();
         pips = new SurvivorPip[MAX_SURVIVORS];
         pipSlots = new IconSlot[MAX_SURVIVORS];
         Table pipRow = new Table();
@@ -151,8 +168,15 @@ public class HudPanel extends Table {
         add(abilityRow).padTop(8).row();
         backupRow = new Table();
         backupRow.add(style.keycap("Q")).minWidth(32).height(32);
-        backupRow.add(style.label("Call backup (red)", UiStyle.TEXT)).left().padLeft(12);
-        add(backupRow).padTop(8).row();
+        backupRow.add(style.label("Backup", UiStyle.TEXT)).left().padLeft(8);
+        sprayRow = new Table();
+        sprayRow.add(style.keycap("F")).minWidth(32).height(32);
+        sprayRow.add(style.label("Spray", UiStyle.TEXT)).left().padLeft(8);
+        Table otherKeys = new Table(); // Q and F share a row: the panel has no height to spare
+        otherKeys.left();
+        otherKeys.add(backupRow).left();
+        otherKeys.add(sprayRow).left().padLeft(16);
+        add(otherKeys).width(CONTENT_WIDTH).padTop(8).left().row();
 
         // Always shown, so the limits are clear: one carried (yellow) and one following (green).
         add(heading(style, "WITH YOU")).padTop(SECTION_GAP).row();
@@ -229,11 +253,21 @@ public class HudPanel extends Table {
         aftershockSeconds.setColor(color);
     }
 
+    /** Someone was just lost: their box flashes red for a moment. */
+    void flashLost() {
+        lostFlashUntil = System.nanoTime() + (long) (LOST_FLASH_SECONDS * 1e9);
+    }
+
     /** Saved survivors fill the boxes from the left, lost ones from the right; then the checklist. */
     private void refreshSurvivors(GameBoard board, LevelData level, List<Objective> objectives) {
         int count = board.getSurvivors().size();
         int saved = board.getRescuedCount();
         int lost = board.getLostCount();
+        insideCount.setText(board.getStillInsideCount() + " inside");
+        savedCount.setText(saved + " saved");
+        lostCount.setText(lost + " lost");
+        lostCount.setColor(lost > 0 ? UiStyle.ERROR : UiStyle.TEXT_SECONDARY);
+        boolean flashing = System.nanoTime() < lostFlashUntil;
         for (int i = 0; i < MAX_SURVIVORS; i++) {
             pipSlots[i].setVisible(i < count);
             SurvivorPip.State state = SurvivorPip.State.INSIDE;
@@ -242,7 +276,8 @@ public class HudPanel extends Table {
             } else if (i >= count - lost) {
                 state = SurvivorPip.State.LOST;
             }
-            pips[i].set(state, i < level.getTarget());
+            // The newest lost box (the leftmost lost one: they fill from the right) flashes for a moment.
+            pips[i].set(state, i < level.getTarget(), flashing && i == count - lost);
         }
         for (int i = 0; i < OBJECTIVE_LINES && i < objectives.size(); i++) {
             Objective objective = objectives.get(i);
@@ -282,6 +317,9 @@ public class HudPanel extends Table {
         cooldownBar.setValue(ready ? 1 : charged);
         abilityRow.getColor().a = ready && active.hasSpecialTarget(board) ? 1f : DIMMED;
         backupRow.getColor().a = active.canCallBackup(board) ? 1f : DIMMED;
+        Extinguisher extinguisher = board.getTeam().getExtinguisher();
+        boolean canSpray = extinguisher != null && extinguisher.isReady() && extinguisher.hasFireInReach(board, active);
+        sprayRow.getColor().a = canSpray ? 1f : DIMMED;
 
         carried.set(active.getCarriedSurvivor());
         showSlot(carryingLabel, "Carry", active.isCarrying());

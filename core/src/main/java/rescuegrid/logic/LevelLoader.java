@@ -22,6 +22,7 @@ import rescuegrid.model.tiles.Barrier;
 import rescuegrid.model.tiles.CrackedFloor;
 import rescuegrid.model.tiles.DecoratedFloor;
 import rescuegrid.model.tiles.Exit;
+import rescuegrid.model.tiles.ExtinguisherWall;
 import rescuegrid.model.tiles.Fire;
 import rescuegrid.model.tiles.Floor;
 import rescuegrid.model.tiles.Prop;
@@ -153,6 +154,9 @@ public class LevelLoader {
             case '3':
                 board.replaceTile(row, col, new Barrier(row, col, symbol - '0'));
                 break;
+            case 'Z': // a fire extinguisher hanging on a wall (put it on a wall with floor below)
+                board.replaceTile(row, col, new ExtinguisherWall(row, col));
+                break;
             case 'd': // training: a dummy the Medic practises on
                 board.replaceTile(row, col, new TrainingDummy(row, col));
                 break;
@@ -211,7 +215,7 @@ public class LevelLoader {
         board.addRescuer(new DogHandler(start[0], start[1]));
     }
 
-    /** Every row the same length, and the outer border all walls. */
+    /** Every row the same length, and the outer border all walls (plain, or with an extinguisher). */
     private void checkShape(String[] rows) {
         if (rows.length == 0) {
             throw new IllegalArgumentException("Level is empty");
@@ -226,7 +230,8 @@ public class LevelLoader {
         for (int row = 0; row < rows.length; row++) {
             for (int col = 0; col < width; col++) {
                 boolean onBorder = row == 0 || row == rows.length - 1 || col == 0 || col == width - 1;
-                if (onBorder && rows[row].charAt(col) != '#') {
+                char symbol = rows[row].charAt(col);
+                if (onBorder && symbol != '#' && symbol != 'Z') { // an extinguisher hangs on a wall too
                     throw new IllegalArgumentException("The outer border must be all walls (#), "
                             + "but row " + row + ", col " + col + " is '" + rows[row].charAt(col) + "'");
                 }

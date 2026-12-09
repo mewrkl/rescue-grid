@@ -92,6 +92,8 @@ public class SoundMaker {
                 silence(0.03), tone(Wave.SQUARE, 1500, 1500, 0.08, 1)), 0.3);
         save(sounds, "help_call", concat(tone(Wave.TRIANGLE, 700, 900, 0.12, 1), silence(0.05),
                 tone(Wave.TRIANGLE, 900, 650, 0.2, 1)), 0.22);
+        // Added 2026-11-16, last again so every earlier sound stays exactly the same: the extinguisher's hiss.
+        save(sounds, "spray", lowpass(tone(Wave.NOISE, 6000, 2500, 0.45, 0.8), 0.6), 0.4);
         System.out.println("Done. Files written to assets/sounds and assets/music.");
     }
 

@@ -48,7 +48,8 @@ public class LevelData {
             case 1:
                 return new LevelData(1, "/levels/level1.txt", 4, 3, 15, 40, "ms", 0.15, 1001L,
                         "Your first real call-out: no training card this time. Fire spreads, and nobody "
-                        + "tells you where survivors are, so listen for calls for HELP.");
+                        + "tells you where survivors are, so listen for calls for HELP. Cracked floor turns to "
+                        + "rubble in an aftershock.");
             case 2:
                 return new LevelData(2, "/levels/level2.txt", 5, 4, 12, 25, "msm", 0.20, 2002L,
                         "Lots of cracked floor: every aftershock turns it into rubble, so step off it when "

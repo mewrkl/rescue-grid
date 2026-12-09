@@ -61,7 +61,7 @@ public class HazardManager {
                 int col = tile.getCol() + direction.getColChange();
                 Tile neighbour = board.getTile(row, col);
                 if (neighbour == null || !neighbour.isFlammable() || alreadyChosen[row][col]
-                        || board.getRescuerAt(row, col) != null) {
+                        || isWithRescuer(board, row, col)) {
                     continue;
                 }
                 if (random.nextDouble() < spreadChance) {
@@ -100,7 +100,7 @@ public class HazardManager {
         for (Tile tile : allTiles(board)) {
             int row = tile.getRow();
             int col = tile.getCol();
-            if (tile.canCollapse() && board.getRescuerAt(row, col) == null
+            if (tile.canCollapse() && !isWithRescuer(board, row, col)
                     && board.getSurvivorAt(row, col) == null && !isNextToExit(board, row, col)) {
                 candidates.add(tile);
             }
@@ -121,7 +121,7 @@ public class HazardManager {
         List<Tile> near = new ArrayList<>();
         for (Tile tile : allTiles(board)) {
             int distance = Math.abs(tile.getRow() - row) + Math.abs(tile.getCol() - col);
-            if (distance <= radius && tile.canCollapse() && board.getRescuerAt(tile.getRow(), tile.getCol()) == null
+            if (distance <= radius && tile.canCollapse() && !isWithRescuer(board, tile.getRow(), tile.getCol())
                     && board.getSurvivorAt(tile.getRow(), tile.getCol()) == null
                     && !isNextToExit(board, tile.getRow(), tile.getCol())
                     && !isPassage(board, tile.getRow(), tile.getCol())) {
@@ -178,14 +178,9 @@ public class HazardManager {
         }
         plannedCollapses.clear();
 
-        // 3. Anyone standing on a tile that just collapsed is pushed to a free neighbour.
+        // 3. Anyone standing on a tile that just collapsed is pushed to a free neighbour;
+        //    the rescuer is hurt. Standing anywhere else is safe (decision 0027).
         pushPeopleOffRubble(board, events);
-
-        // 4. The rescuer on the map takes 1 damage.
-        Rescuer rescuer = board.getActiveRescuer();
-        if (!rescuer.isDowned()) {
-            hurt(rescuer, 1, "", events);
-        }
         events.add(new GameEvent(GameEvent.Type.AFTERSHOCK, ""));
     }
 
@@ -204,9 +199,18 @@ public class HazardManager {
         if (!rescuer.isDowned() && !board.getTile(rescuer.getRow(), rescuer.getCol()).isWalkable()) {
             Tile free = findFreeNeighbour(board, rescuer.getRow(), rescuer.getCol());
             if (free != null) {
-                rescuer.moveTo(free);
+                rescuer.moveTo(free); // the follower steps onto the old tile; moved off it below
+            }
+            hurt(rescuer, 1, rescuer.getName() + " was caught in the collapse", events);
+        }
+        // The one following you: they were standing on the floor too.
+        Survivor follower = rescuer.getFollower();
+        if (follower != null && !board.getTile(follower.getRow(), follower.getCol()).isWalkable()) {
+            Tile free = findFreeNeighbour(board, follower.getRow(), follower.getCol());
+            if (free != null) {
+                follower.moveTo(free.getRow(), free.getCol());
             } else {
-                hurt(rescuer, 1, rescuer.getName() + " was caught in the collapse", events);
+                follower.moveTo(rescuer.getRow(), rescuer.getCol()); // nowhere else: they stay at your side
             }
         }
         for (Survivor survivor : board.getSurvivors()) {
@@ -228,7 +232,8 @@ public class HazardManager {
             int r = row + direction.getRowChange();
             int c = col + direction.getColChange();
             Tile tile = board.getTile(r, c);
-            if (tile != null && tile.isWalkable() && board.getRescuerAt(r, c) == null) {
+            if (tile != null && tile.isWalkable() && !isWithRescuer(board, r, c)
+                    && board.getSurvivorAt(r, c) == null) {
                 return tile;
             }
         }
@@ -243,6 +248,15 @@ public class HazardManager {
             }
         }
         return false;
+    }
+
+    /** The rescuer on the map, or the survivor following them, stands at (row, col). */
+    private boolean isWithRescuer(GameBoard board, int row, int col) {
+        if (board.getRescuerAt(row, col) != null) {
+            return true;
+        }
+        Survivor follower = board.getActiveRescuer().getFollower();
+        return follower != null && follower.getRow() == row && follower.getCol() == col;
     }
 
     private boolean isNextToExit(GameBoard board, int row, int col) {

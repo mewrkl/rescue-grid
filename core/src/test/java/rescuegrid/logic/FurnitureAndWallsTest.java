@@ -97,7 +97,7 @@ class FurnitureAndWallsTest {
         assertNull(Prop.Kind.forSymbol('#'));
         assertThrows(IllegalArgumentException.class, () -> loader.parse(new String[] {
             "#####",
-            "#PZX#",
+            "#PYX#", // Y means nothing (Z is now an extinguisher on a wall)
             "#####",
         }));
     }

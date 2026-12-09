@@ -93,6 +93,29 @@ public abstract class Tile implements Drawable {
     }
 
     /** Called on every tile on every world tick. Fire reacts (it burns out). */
+    /**
+     * Walking into this tile takes a fire extinguisher from it. Returns true the
+     * one time that happens (only ExtinguisherWall); every other tile: false.
+     */
+    public boolean takeExtinguisher() {
+        return false;
+    }
+
+    /** Called every frame. Most tiles do nothing; the training dummy's practice timer counts down. */
+    public void update(double seconds) {
+        // nothing by default
+    }
+
+    /** Seconds on a practice timer shown under this tile, or -1 for none (only the training dummy). */
+    public double getPracticeSeconds() {
+        return -1;
+    }
+
+    /** The Medic treats this tile (only isTreatable() ones react). */
+    public void treat(double seconds) {
+        // nothing by default
+    }
+
     public void onWorldTick(GameBoard board) {
         // Most tiles do nothing.
     }

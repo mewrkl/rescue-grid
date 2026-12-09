@@ -124,9 +124,9 @@ class LevelBalanceTest {
         }
     }
 
-    /** Walls, fire, furniture (Prop letters) and the training dummy can't be walked through. */
+    /** Walls (with or without an extinguisher), fire, furniture (Prop letters) and the training dummy block. */
     private static boolean isBlocked(char ch) {
-        return ch == '#' || ch == 'F' || ch == 'd' || Prop.Kind.forSymbol(ch) != null;
+        return ch == '#' || ch == 'Z' || ch == 'F' || ch == 'd' || Prop.Kind.forSymbol(ch) != null;
     }
 
     private static boolean isSurvivorSpot(char ch) {

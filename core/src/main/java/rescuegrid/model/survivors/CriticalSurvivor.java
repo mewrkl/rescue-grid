@@ -66,6 +66,19 @@ public class CriticalSurvivor extends Survivor {
         backupSecondsLeft = BACKUP_SECONDS;
     }
 
+    /**
+     * Once backup is on the way the stretcher team looks after them, so they stop
+     * losing time: "Backup is on the way. You can keep searching" has to be true.
+     * Before, someone called with under 10 s left was lost while backup was coming.
+     */
+    @Override
+    public void tickCondition() {
+        if (isBackupComing()) {
+            return;
+        }
+        super.tickCondition();
+    }
+
     /** Counts the backup down; when it reaches 0 the stretcher team has carried them out. */
     @Override
     public void update(double seconds) {

@@ -138,6 +138,15 @@ public class GameBoard {
     }
 
     /** The survivor lying at (row, col) waiting for help, or null. */
+    /** Every frame: lets tiles that change by themselves move on (the training dummy's timer). */
+    public void updateTiles(double seconds) {
+        for (Tile[] line : grid) {
+            for (Tile tile : line) {
+                tile.update(seconds);
+            }
+        }
+    }
+
     public Survivor getSurvivorAt(int row, int col) {
         for (Survivor survivor : survivors) {
             if (survivor.isWaiting() && survivor.getRow() == row && survivor.getCol() == col) {

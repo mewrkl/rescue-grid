@@ -40,6 +40,7 @@ import rescuegrid.logic.ObjectiveTracker;
 import rescuegrid.logic.TurnManager;
 import rescuegrid.logic.Tutorial;
 import rescuegrid.model.Direction;
+import rescuegrid.model.Extinguisher;
 import rescuegrid.model.GameBoard;
 import rescuegrid.model.GameState;
 import rescuegrid.model.Survivor;
@@ -71,6 +72,11 @@ public class GamePanel extends BaseScreen {
     private static final float COVERING_ALPHA = 0.25f;   // the objective card while the exit is under it
     private static final Color EXIT_GUIDE = Painter.rgb(74, 222, 128); // same green as the exit on the minimap
     private static final Color PAW_READY = Painter.rgba(255, 255, 255, 46);
+    private static final Color HEAL = Painter.hex(0x4ADE80);       // Treat's effect: green means "better"
+    private static final double HEAL_EFFECT_SECONDS = 1.4;         // crosses and "+24 s" rise and fade
+    private static final double TIMER_FLASH_SECONDS = 1.0;         // the treated one's timer shows green
+    private static final double SPRAY_SECONDS = 0.7;               // the extinguisher's puff
+    private static final double TURN_SECONDS = 0.1;                // hold a new direction this long to walk
     private static final double AFTERSHOCK_SHAKE_SECONDS = 0.8;
     private static final int AFTERSHOCK_SHAKE_PIXELS = 10;
     private static final double WARNING_SHAKE_SECONDS = 1.0;
@@ -157,6 +163,8 @@ public class GamePanel extends BaseScreen {
     private int shakePixels;
     private Survivor bumped;        // the survivor we last walked into (so holding the key asks only once)
     private Tile bumpedTile;        // the furniture we last walked into (so holding the key thuds once)
+    private Direction lastDirection; // the direction key held last frame (null: none)
+    private double turnSecondsLeft;  // a tap this short only turns the rescuer, it doesn't step
     private final Set<String> furnitureNamed = new HashSet<>(); // furniture already named this level
     private double panSeconds;      // training: time into the camera's look at a door, or -1
     private int panRow;
@@ -169,6 +177,8 @@ public class GamePanel extends BaseScreen {
     private double idleSeconds;     // how long nothing has moved forward (for the radio hint)
     private double radioSecondsLeft; // the rescuer is on the radio to backup
     private final List<BackupTeam> backupTeams = new ArrayList<>(); // stretcher teams on their way
+    private final List<HealEffect> heals = new ArrayList<>();       // Treat's effects on the map
+    private final List<double[]> sprays = new ArrayList<>();        // {row, col, age}: fire just put out
     private int lastProgressMark;
 
     public GamePanel(GameFrame game) {
@@ -574,9 +584,20 @@ public class GamePanel extends BaseScreen {
         }
 
         handleActionKeys();
-        handleMovement();
+        handleMovement(seconds);
         board.getTeam().tick(seconds);
         turns.update(seconds); // also sends in the next role if the one on the map was downed
+        if (tutorial == null || tutorial.isDummyCounting()) {
+            board.updateTiles(seconds); // the training dummy's practice timer (from its test on)
+        }
+        for (HealEffect heal : heals) {
+            heal.age += seconds;
+        }
+        heals.removeIf(heal -> heal.age >= HEAL_EFFECT_SECONDS);
+        for (double[] spray : sprays) {
+            spray[2] += seconds;
+        }
+        sprays.removeIf(spray -> spray[2] >= SPRAY_SECONDS);
         handleEvents(turns.takeEvents());
         for (BackupTeam team : backupTeams) {
             team.update(seconds);
@@ -806,17 +827,14 @@ public class GamePanel extends BaseScreen {
     private static final class LessonPicture implements rescuegrid.model.Drawable {
 
         private rescuegrid.model.Drawable picture;
+        private rescuegrid.model.Drawable[] team; // the roles card: all three side by side
 
         void show(Lesson.Picture kind) {
+            team = null;
             switch (kind) {
-                case MEDIC:
-                    picture = new Medic(0, 0);
-                    break;
-                case ENGINEER:
-                    picture = new Engineer(0, 0);
-                    break;
-                case DOG_HANDLER:
-                    picture = new DogHandler(0, 0);
+                case ROLES:
+                    team = new rescuegrid.model.Drawable[] {new Medic(0, 0), new Engineer(0, 0), new DogHandler(0, 0)};
+                    picture = null;
                     break;
                 case MINOR:
                     picture = new MinorSurvivor(0, 0, Survivor.DEFAULT_CONDITION);
@@ -835,7 +853,7 @@ public class GamePanel extends BaseScreen {
                 case AFTERSHOCK:
                     picture = new CrackedFloor(0, 0);
                     break;
-                default:                  // SERIOUS, and CLOCK (someone getting weaker)
+                default:
                     picture = new SeriousSurvivor(0, 0, Survivor.DEFAULT_CONDITION);
                     break;
             }
@@ -843,7 +861,12 @@ public class GamePanel extends BaseScreen {
 
         @Override
         public void draw(Painter painter, float x, float y, float size, AssetManager assets) {
-            if (picture != null) {
+            if (team != null) {
+                float each = size * 0.56f; // the figures are narrower than their square, so they can overlap
+                for (int i = 0; i < team.length; i++) {
+                    team[i].draw(painter, x - size * 0.03f + i * size * 0.24f, y + (size - each) / 2, each, assets);
+                }
+            } else if (picture != null) {
                 picture.draw(painter, x, y, size, assets);
             }
         }
@@ -863,6 +886,13 @@ public class GamePanel extends BaseScreen {
         boolean tab = keys.wasPressed(Input.Keys.TAB);
         boolean backupKey = keys.wasPressed(Input.Keys.Q);
         boolean abilityKey = keys.wasPressed(Input.Keys.E);
+        boolean sprayKey = keys.wasPressed(Input.Keys.F);
+
+        if (sprayKey && tutorial != null && !tutorial.canUseExtinguisher()) {
+            notYet();
+        } else if (sprayKey) {
+            spray();
+        }
 
         boolean roleKey = one || two || three || tab;
         if (roleKey && tutorial != null && !tutorial.canChangeRole()) {
@@ -901,16 +931,166 @@ public class GamePanel extends BaseScreen {
         } else if (abilityKey) {
             try {
                 checkNotChangingGear();
+                double[] secondsBefore = secondsLeftOfEveryone();
+                Tile faced = active().getFacedTile(board);
+                double practiceBefore = faced == null ? -1 : faced.getPracticeSeconds();
                 // Runs the Medic's, Engineer's or Dog Handler's own version.
                 String result = active().specialAction(board);
                 sounds.play(active().getSpecialSound());
                 toast.show(result);
+                showHealing(secondsBefore, faced, practiceBefore);
                 if (tutorial != null) {
                     tutorial.onAbility(active().getSpecialName());
                 }
             } catch (InvalidMoveException e) {
                 sounds.play("denied");
                 toast.show(e.getMessage());
+            }
+        }
+    }
+
+    private double[] secondsLeftOfEveryone() {
+        List<Survivor> survivors = board.getSurvivors();
+        double[] seconds = new double[survivors.size()];
+        for (int i = 0; i < survivors.size(); i++) {
+            seconds[i] = turns.getSecondsLeft(survivors.get(i));
+        }
+        return seconds;
+    }
+
+    /**
+     * After E: if the Medic just treated someone (or the training dummy), green
+     * crosses and the seconds gained rise from them, and their timer flashes green,
+     * so Treat is seen to do something, like cleared rubble or the dog's find.
+     */
+    private void showHealing(double[] secondsBefore, Tile faced, double practiceBefore) {
+        if (faced != null && faced.getPracticeSeconds() > practiceBefore + 0.5) {
+            long gained = Math.round(faced.getPracticeSeconds() - practiceBefore);
+            heals.add(new HealEffect(null, faced.getRow(), faced.getCol(), "+" + gained + " s"));
+            return;
+        }
+        Survivor patient = active().getLastHelped(); // only the Medic helps someone directly
+        if (patient == null) {
+            return;
+        }
+        String text;
+        if (!turns.isSurvivorsWeakening()) {
+            text = patient.canCallBackup() ? "Stabilised" : "Treated"; // training's calm part: no timers yet
+        } else {
+            double gained = turns.getSecondsLeft(patient) - secondsBefore[board.getSurvivors().indexOf(patient)];
+            text = gained >= 1 ? "+" + Math.round(gained) + " s" : "Treated";
+        }
+        heals.add(new HealEffect(patient, patient.getRow(), patient.getCol(), text));
+    }
+
+    /** Treat's effect: who it is on (null: the training dummy), where, the words, and how old it is. */
+    private static final class HealEffect {
+        final Survivor survivor;
+        final int row;
+        final int col;
+        final String text;
+        double age;
+
+        HealEffect(Survivor survivor, int row, int col, String text) {
+            this.survivor = survivor;
+            this.row = row;
+            this.col = col;
+            this.text = text;
+        }
+    }
+
+    /** True for a moment after this survivor (or, with null, the tile at row, col) was treated. */
+    private boolean isJustTreated(Survivor survivor, int row, int col) {
+        for (HealEffect heal : heals) {
+            boolean same = survivor != null ? heal.survivor == survivor
+                    : heal.survivor == null && heal.row == row && heal.col == col;
+            if (same && heal.age < TIMER_FLASH_SECONDS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Green crosses and "+24 s" rising from whoever was just treated, then fading. */
+    private void drawHeals() {
+        for (HealEffect heal : heals) {
+            if (!camera.isInView(heal.row, heal.col)) {
+                continue;
+            }
+            float t = (float) (heal.age / HEAL_EFFECT_SECONDS);
+            float fade = t < 0.7f ? 1f : (1f - t) / 0.3f;
+            Color green = new Color(HEAL.r, HEAL.g, HEAL.b, fade);
+            float x = camera.toMapX(heal.col);
+            float y = camera.toMapY(heal.row);
+            for (int i = 0; i < 3; i++) {
+                float cx = x + TILE_SIZE * (0.2f + 0.3f * i);
+                float cy = y + TILE_SIZE * (0.4f - 0.2f * (i % 2)) - t * TILE_SIZE * (0.9f + 0.2f * i);
+                drawCross(green, cx, cy, TILE_SIZE / 5f);
+            }
+            painter.textOnBox(heal.text, green, HINT_BOX, x + TILE_SIZE / 2f,
+                    y - TILE_SIZE * 0.95f - t * TILE_SIZE * 0.5f, 4);
+        }
+    }
+
+    private void drawCross(Color color, float centerX, float centerY, float size) {
+        float thick = size / 3;
+        painter.fillRect(color, centerX - size / 2, centerY - thick / 2, size, thick);
+        painter.fillRect(color, centerX - thick / 2, centerY - size / 2, thick, size);
+    }
+
+    /** The training dummy's practice timer, under it, while it is in sight. */
+    private void drawPracticeTimers() {
+        int lastRow = Math.min(camera.getFirstRow() + VIEW_ROWS + 1, board.getRows());
+        int lastCol = Math.min(camera.getFirstCol() + VIEW_COLS + 1, board.getCols());
+        for (int row = camera.getFirstRow(); row < lastRow; row++) {
+            for (int col = camera.getFirstCol(); col < lastCol; col++) {
+                double seconds = board.getTile(row, col).getPracticeSeconds();
+                if (seconds < 0 || !board.isVisible(row, col)) {
+                    continue;
+                }
+                Color color = isJustTreated(null, row, col) ? HEAL
+                        : seconds <= TurnManager.FADING_WARNINGS[1] ? UiStyle.ERROR
+                        : seconds <= TurnManager.FADING_WARNINGS[0] ? UiStyle.WARNING : UiStyle.TEXT;
+                painter.textOnBox((int) Math.ceil(seconds) + " s", color, HINT_BOX,
+                        camera.toMapX(col) + TILE_SIZE / 2f, camera.toMapY(row) + TILE_SIZE + 6, 4);
+            }
+        }
+    }
+
+    /** F: the team's fire extinguisher puts out the fire in a line in front (decision 0033). */
+    private void spray() {
+        Extinguisher extinguisher = board.getTeam().getExtinguisher();
+        if (extinguisher == null) {
+            sounds.play("denied");
+            toast.show("No extinguisher yet: red ones hang on some walls. Walk into one to take it");
+            return;
+        }
+        try {
+            checkNotChangingGear();
+            for (int[] spot : extinguisher.spray(board, active())) {
+                sprays.add(new double[] {spot[0], spot[1], 0});
+            }
+            sounds.play("spray");
+        } catch (InvalidMoveException e) {
+            sounds.play("denied");
+            toast.show(e.getMessage());
+        }
+    }
+
+    /** A white puff on each tile the extinguisher just put out. */
+    private void drawSprays() {
+        for (double[] spray : sprays) {
+            int row = (int) spray[0];
+            int col = (int) spray[1];
+            if (!camera.isInView(row, col)) {
+                continue;
+            }
+            int frame = Math.min(3, (int) (spray[2] / SPRAY_SECONDS * 4));
+            TextureRegion puff = assets.getFrame("puff", 0, frame, AssetManager.TILE_PIXELS,
+                    AssetManager.CHARACTER_PIXELS);
+            if (puff != null) {
+                float height = TILE_SIZE * AssetManager.CHARACTER_PIXELS / (float) AssetManager.TILE_PIXELS;
+                painter.image(puff, camera.toMapX(col), camera.toMapY(row) + TILE_SIZE - height, TILE_SIZE, height);
             }
         }
     }
@@ -927,12 +1107,19 @@ public class GamePanel extends BaseScreen {
         }
     }
 
-    /** Hold-to-walk with WASD or the arrow keys. */
-    private void handleMovement() {
+    /**
+     * Hold-to-walk with WASD or the arrow keys (decision 0034). From standing, a
+     * tap of a new direction only turns the rescuer; holding it walks. Letting go
+     * finishes the slide at once instead of gliding on.
+     */
+    private void handleMovement(double seconds) {
         Direction direction = heldDirection();
         if (direction == null) {
             bumped = null; // let go of the key: walking into them again asks again
             bumpedTile = null;
+            lastDirection = null;
+            turnSecondsLeft = 0;
+            active().finishSlide();
             return;
         }
         if (tutorial != null) {
@@ -942,7 +1129,15 @@ public class GamePanel extends BaseScreen {
             return; // can't walk while putting on the new role's gear
         }
         Rescuer rescuer = active();
+        if (lastDirection == null && rescuer.getFacing() != direction && rescuer.canStep()) {
+            turnSecondsLeft = TURN_SECONDS; // from standing, turning comes first: a tap only turns
+        }
+        lastDirection = direction;
         rescuer.setFacing(direction); // turn even if the step is blocked
+        if (turnSecondsLeft > 0) {
+            turnSecondsLeft -= seconds;
+            return;
+        }
         if (!rescuer.canStep()) {
             return;
         }
@@ -954,7 +1149,14 @@ public class GamePanel extends BaseScreen {
             return;
         }
         if (!movement.canStep(board, rescuer, direction)) {
-            bumpInto(rescuer.getFacedTile(board));
+            Tile faced = rescuer.getFacedTile(board);
+            if (faced != null && faced.takeExtinguisher()) {
+                board.getTeam().giveExtinguisher();
+                sounds.play("pickup");
+                toast.show("Fire extinguisher! Face fire and press F: it puts out up to 3 in a line");
+                return;
+            }
+            bumpInto(faced);
             return;
         }
         bumped = null;
@@ -1084,7 +1286,9 @@ public class GamePanel extends BaseScreen {
                     break;
                 case SURVIVOR_LOST:
                     sounds.play("survivor_lost");
-                    break;
+                    hud.flashLost();
+                    toast.alert(event.getMessage() + ": " + board.getStillInsideCount() + " still alive inside");
+                    continue;
                 case BACKUP_ARRIVED:
                     sounds.play("rescued");
                     continue; // the stretcher team and "Saved!" show it: no message
@@ -1140,7 +1344,7 @@ public class GamePanel extends BaseScreen {
         String complete = level.isTutorial() ? "TRAINING COMPLETE" : "MISSION COMPLETE";
         endTitle.setText(success ? complete : "MISSION FAILED");
         endTitle.setColor(success ? EXIT_GUIDE : UiStyle.ERROR);
-        endLine.setText("Rescued " + board.getRescuedCount() + " of " + board.getSurvivors().size());
+        endLine.setText(MissionReport.describeEnd(board, level));
         endCard.setVisible(true);
         toast.hideNow();
     }
@@ -1173,6 +1377,8 @@ public class GamePanel extends BaseScreen {
         drawPeople();
         drawBackup();
         drawTimers();
+        drawHeals();
+        drawSprays();
         drawHelpCalls();
         drawGuide();
         drawSurvivorHint();
@@ -1436,6 +1642,7 @@ public class GamePanel extends BaseScreen {
      * calm part, where nobody weakens.
      */
     private void drawTimers() {
+        drawPracticeTimers();
         if (!turns.isSurvivorsWeakening()) {
             return;
         }
@@ -1464,7 +1671,8 @@ public class GamePanel extends BaseScreen {
     /** "45 s" under a survivor, in white, orange (30 s) or red (10 s). */
     private void drawTimer(Survivor survivor, float x, float y) {
         double left = turns.getSecondsLeft(survivor);
-        Color color = left <= TurnManager.FADING_WARNINGS[1] ? UiStyle.ERROR
+        Color color = isJustTreated(survivor, 0, 0) ? HEAL
+                : left <= TurnManager.FADING_WARNINGS[1] ? UiStyle.ERROR
                 : left <= TurnManager.FADING_WARNINGS[0] ? UiStyle.WARNING : UiStyle.TEXT;
         painter.textOnBox((int) Math.ceil(left) + " s", color, HINT_BOX, x + TILE_SIZE / 2f, y + TILE_SIZE + 6, 4);
     }

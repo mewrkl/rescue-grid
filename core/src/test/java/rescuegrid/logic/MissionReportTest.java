@@ -132,4 +132,29 @@ class MissionReportTest {
             board.getSurvivors().get(i).markRescued();
         }
     }
+
+    /** The end card and result screen always say why the level ended, with saved and lost. */
+    @Test
+    void theEndSaysWhyWithSavedAndLost() {
+        LevelData level = LevelData.forLevel(1); // target 3
+        GameBoard board = new LevelLoader().parse(new String[] {"########", "#XPmmmm#", "########"});
+        List<Survivor> people = board.getSurvivors();
+        for (int i = 0; i < 3; i++) {
+            people.get(i).markRescued();
+        }
+        people.get(3).markLost();
+        assertEquals("Nobody is left inside: 3 saved, 1 lost", MissionReport.describeEnd(board, level));
+
+        GameBoard left = new LevelLoader().parse(new String[] {"########", "#XPmmmm#", "########"});
+        for (int i = 0; i < 3; i++) {
+            left.getSurvivors().get(i).markRescued();
+        }
+        assertEquals("You left by the EXIT: 3 saved, 1 still inside", MissionReport.describeEnd(left, level));
+
+        GameBoard lost = new LevelLoader().parse(new String[] {"########", "#XPmmmm#", "########"});
+        lost.getSurvivors().get(0).markLost();
+        lost.getSurvivors().get(1).markLost();
+        assertEquals("Too many were lost to save 3: 0 saved, 2 lost, 2 still inside",
+                MissionReport.describeEnd(lost, level));
+    }
 }

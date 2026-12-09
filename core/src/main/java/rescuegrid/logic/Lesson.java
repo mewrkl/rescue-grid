@@ -9,7 +9,7 @@ package rescuegrid.logic;
 public class Lesson {
 
     /** The picture on the card. */
-    public enum Picture { MEDIC, ENGINEER, DOG_HANDLER, MINOR, TRAPPED, CRITICAL, SERIOUS, FIRE, AFTERSHOCK, CLOCK }
+    public enum Picture { ROLES, MINOR, TRAPPED, CRITICAL, FIRE, AFTERSHOCK }
 
     private final String title;
     private final String body;

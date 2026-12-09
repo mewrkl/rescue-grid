@@ -166,4 +166,20 @@ class TurnManagerTest {
         }
         return count;
     }
+
+    /** The seconds under a survivor count down one at a time, not 3 s per world tick. */
+    @Test
+    void aSurvivorsTimerCountsDownSecondBySecond() {
+        LevelData level = LevelData.forLevel(1);
+        GameBoard board = new LevelLoader().load(level);
+        TurnManager turns = new TurnManager(board, new HazardManager(level), level);
+        rescuegrid.model.Survivor survivor = board.getSurvivors().get(0);
+        double start = turns.getSecondsLeft(survivor);
+        turns.update(1.0);
+        assertEquals(start - 1, turns.getSecondsLeft(survivor), 1e-9, "one second later, one second less");
+        turns.update(1.0);
+        assertEquals(start - 2, turns.getSecondsLeft(survivor), 1e-9);
+        turns.update(1.0); // a world tick: the condition drops, and the count carries on smoothly
+        assertEquals(start - 3, turns.getSecondsLeft(survivor), 1e-9);
+    }
 }

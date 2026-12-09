@@ -23,10 +23,12 @@ class SurvivorPip implements Drawable {
     private final Survivor picture = new SeriousSurvivor(0, 0, Survivor.DEFAULT_CONDITION);
     private State state = State.INSIDE;
     private boolean needed = true;
+    private boolean flashing;
 
-    void set(State state, boolean needed) {
+    void set(State state, boolean needed, boolean flashing) {
         this.state = state;
         this.needed = needed;
+        this.flashing = flashing;
     }
 
     @Override
@@ -41,6 +43,14 @@ class SurvivorPip implements Drawable {
             painter.dashedRect(OPTIONAL_BOX, x + 2, y + 2, size - 4, size - 4, 1, 4);
         }
         if (state == State.LOST) {
+            // A red box with a cross: clearly "lost", not just empty. Pulses while flashing.
+            float alpha = 0.25f;
+            if (flashing) {
+                alpha += 0.45f * (float) (0.5 + 0.5 * Math.sin(System.nanoTime() / 1e9 * 4 * Math.PI));
+            }
+            painter.fillRect(new Color(UiStyle.ERROR.r, UiStyle.ERROR.g, UiStyle.ERROR.b, alpha),
+                    x + 2, y + 2, size - 4, size - 4);
+            painter.outlineRect(UiStyle.ERROR, x + 2, y + 2, size - 4, size - 4, 1);
             float inset = size / 4;
             painter.line(UiStyle.ERROR, x + inset, y + inset, x + size - inset, y + size - inset, 2);
             painter.line(UiStyle.ERROR, x + size - inset, y + inset, x + inset, y + size - inset, 2);

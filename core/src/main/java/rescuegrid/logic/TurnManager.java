@@ -35,6 +35,7 @@ public class TurnManager {
     private boolean survivorsWeaken;   // false in training until the timed part
     private boolean hazardsRunning;    // fire and the aftershock timer; false all through training
     private boolean helpCallsOn;
+    private Survivor onlyCaller;       // training: only this survivor calls (null = anyone not found)
     private final int[] lastCall; // which call each survivor made last (for the sound)
     private final int[] warningsGiven; // how many FADING_WARNINGS each survivor has had
 
@@ -157,9 +158,18 @@ public class TurnManager {
         }
     }
 
-    /** About how long until a survivor is lost if nobody treats them. */
+    /**
+     * How long until a survivor is lost if nobody treats them, to the fraction of
+     * a second. They lose condition once per world tick (every 3 s), so whole ticks
+     * would make the timer under them jump 3 s at a time. Taking off the time already
+     * gone in this tick makes it count down second by second, and still reach 0
+     * exactly when they are lost.
+     */
     public double getSecondsLeft(Survivor survivor) {
-        return survivor.getTicksLeft() * TICK_SECONDS;
+        double seconds = survivor.getTicksLeft() * TICK_SECONDS;
+        boolean losingTime = survivorsWeaken && !survivor.isRescued() && !survivor.isLost()
+                && !survivor.isBackupComing(); // backup looks after them: their time stands still
+        return losingTime ? Math.max(0, seconds - secondsSinceTick) : seconds;
     }
 
     /** True if a found survivor still in the building is down to the last warning's time or less. */
@@ -188,6 +198,11 @@ public class TurnManager {
         helpCallsOn = on;
     }
 
+    /** Training: only this survivor calls for help (null: anyone not found yet). */
+    public void setOnlyCaller(Survivor survivor) {
+        onlyCaller = survivor;
+    }
+
     /**
      * Training: warns of an aftershock right now that collapses floor near (row, col),
      * then hits WARNING_SECONDS later. Does nothing if one is already coming.
@@ -206,10 +221,17 @@ public class TurnManager {
 
     /**
      * True when the team has left through the exit, no survivors are left in the
-     * building, or all three roles are downed.
+     * building, all three roles are downed, or (outside training) too many were
+     * lost for the target to be reached: the level ends then, instead of running on.
      */
     public boolean isMissionOver() {
-        return evacuated || board.getStillInsideCount() == 0 || board.getTeam().isWipedOut();
+        return evacuated || board.getStillInsideCount() == 0 || board.getTeam().isWipedOut()
+                || isTargetOutOfReach();
+    }
+
+    /** True once even saving everyone still inside can't reach the target (never in training). */
+    public boolean isTargetOutOfReach() {
+        return !level.isTutorial() && board.getRescuedCount() + board.getStillInsideCount() < level.getTarget();
     }
 
     /** True when at least the level's target number of survivors were rescued. */
@@ -267,7 +289,8 @@ public class TurnManager {
     }
 
     private boolean canCall(Survivor survivor) {
-        if (!helpCallsOn || !survivor.isWaiting() || survivor.isRevealed()) {
+        if (!helpCallsOn || !survivor.isWaiting() || survivor.isRevealed()
+                || (onlyCaller != null && survivor != onlyCaller)) {
             return false;
         }
         Rescuer rescuer = board.getActiveRescuer();

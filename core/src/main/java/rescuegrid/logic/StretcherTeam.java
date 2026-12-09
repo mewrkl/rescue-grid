@@ -11,18 +11,16 @@ import rescuegrid.model.survivors.CriticalSurvivor;
 import rescuegrid.model.tiles.Tile;
 
 /**
- * The stretcher team you radio for (decisions 0020 and 0036): two paramedics
- * walk in from the EXIT, tile by tile, lift the red survivor onto the stretcher
- * and carry them back out. They walk only where you could walk. If rubble or
- * fire cuts them off, they go as close as they can and wait for you to clear it.
- * The survivor counts as rescued once they're on the stretcher.
+ * The stretcher team you radio for: two paramedics walk in from the EXIT, lift
+ * the red survivor onto the stretcher (who then counts as rescued) and carry them
+ * out. They walk only where you could; if rubble or fire cuts them off, they wait
+ * as close as they can until you clear it.
  *
  * With a clear way in, they reach the survivor BACKUP_SECONDS after the call:
  * the radio takes a moment, then they walk at a pace that fits the distance.
  */
 public class StretcherTeam {
 
-    /** What the team is doing. */
     public enum Phase { RADIO, WALKING_IN, LIFTING, WALKING_OUT, SAVED, DONE }
 
     public static final double MAX_STEP_SECONDS = 0.4;
@@ -62,7 +60,6 @@ public class StretcherTeam {
         this.stepsLeft = steps;
     }
 
-    /** Moves the team on. Called every frame by TurnManager. */
     public void update(GameBoard board, double seconds, List<GameEvent> events) {
         switch (phase) {
             case RADIO:
@@ -103,7 +100,7 @@ public class StretcherTeam {
         }
     }
 
-    /** Walks towards the patient (in) or the EXIT (out), a tile at a time, stopping at anything in the way. */
+    /** Walks towards the patient or the EXIT, stopping at anything in the way. */
     private void walk(GameBoard board, double seconds, List<GameEvent> events) {
         double time = seconds;
         for (int guard = 0; guard < 100; guard++) {
@@ -260,9 +257,8 @@ public class StretcherTeam {
     }
 
     /**
-     * Steps from every tile to the target (breadth-first search out from the
-     * target), over tiles the team can walk on. With pastObstacles, rubble and
-     * fire count as walkable too. FAR where there is no way.
+     * Steps from every tile to the target (breadth-first from the target), or FAR
+     * where there is no way. With pastObstacles, rubble and fire count as walkable.
      */
     private int[] distances(GameBoard board, int[] target, boolean pastObstacles) {
         int cols = board.getCols();
@@ -317,8 +313,6 @@ public class StretcherTeam {
         return tile[0] * board.getCols() + tile[1];
     }
 
-    // ---- What the picture needs ----
-
     public Survivor getPatient() {
         return patient;
     }
@@ -355,7 +349,6 @@ public class StretcherTeam {
         return Math.max(0, (stepsLeft - progress) * stepSeconds);
     }
 
-    /** True once the stretcher has someone on it. */
     public boolean isCarrying() {
         return carrying;
     }

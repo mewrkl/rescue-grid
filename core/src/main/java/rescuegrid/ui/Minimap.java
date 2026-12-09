@@ -53,7 +53,6 @@ public class Minimap implements Drawable {
         painter.outlineRect(faded(FRAME), x - 1, y - 1, width + 2, height + 2, 1);
         painter.fillRect(faded(BACKGROUND), x, y, width, height);
 
-        // 1. Explored tiles in their own colour (the exit stands out in bright green).
         for (int row = 0; row < board.getRows(); row++) {
             for (int col = 0; col < board.getCols(); col++) {
                 Tile tile = board.getTile(row, col);
@@ -64,7 +63,7 @@ public class Minimap implements Drawable {
             }
         }
 
-        // 2. Revealed survivors, blinking so they catch your eye.
+        // Revealed survivors blink so they catch your eye.
         boolean blinkOn = (System.currentTimeMillis() / BLINK_MILLIS) % 2 == 0;
         if (blinkOn) {
             for (Survivor survivor : board.getSurvivors()) {
@@ -75,7 +74,6 @@ public class Minimap implements Drawable {
             }
         }
 
-        // 3. The rescuer on the map as a dot in their role's colour.
         Rescuer rescuer = board.getActiveRescuer();
         float dot = size * 2;
         float centerX = x + rescuer.getCol() * size + size / 2;

@@ -12,7 +12,7 @@ import rescuegrid.logic.Progress;
  */
 public class SaveFile {
 
-    private static final String NAME = "rescuegrid"; // the same file SoundManager keeps "music on" in
+    private static final String NAME = "rescuegrid"; // shared with SoundManager and GameFrame settings
     private static final String UNLOCKED_KEY = "highestUnlocked";
     private static final String STARS_KEY = "bestStars"; // + the level number
     private static final String TRAINING_KEY = "trainingDecided";

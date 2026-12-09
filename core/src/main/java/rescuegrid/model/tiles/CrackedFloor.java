@@ -37,7 +37,6 @@ public class CrackedFloor extends Floor {
         return true;
     }
 
-    /** The aftershock turns this tile into rubble. */
     @Override
     public void onAftershock(GameBoard board) {
         board.replaceTile(row, col, new Rubble(row, col));
@@ -58,7 +57,6 @@ public class CrackedFloor extends Floor {
         return 0;
     }
 
-    /** Floor art plus two jagged dark cracks running from top to bottom. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         super.drawFallback(painter, x, y, size);

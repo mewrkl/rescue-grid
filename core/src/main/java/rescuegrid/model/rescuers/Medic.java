@@ -10,10 +10,8 @@ import rescuegrid.model.Survivor;
 import rescuegrid.model.tiles.Tile;
 
 /**
- * The Medic treats survivors, buying them more time before they are lost, and
- * stabilises critical survivors so backup can fetch them. She treats the survivor
- * she is carrying or leading, or one lying on her tile or the tile she faces.
- * In training she can also practise on a dummy (a tile that isTreatable()).
+ * The Medic treats survivors to buy them time and stabilises critical ones so
+ * backup can fetch them. In training she can also treat the dummy.
  */
 public class Medic extends Rescuer {
 
@@ -108,7 +106,6 @@ public class Medic extends Rescuer {
         return COLOR;
     }
 
-    /** A white cross. */
     @Override
     protected void drawRoleIcon(Painter painter, float x, float y, float size) {
         float arm = size * 2 / 5;

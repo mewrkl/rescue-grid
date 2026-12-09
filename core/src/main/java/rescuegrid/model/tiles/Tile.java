@@ -33,7 +33,7 @@ public abstract class Tile implements Drawable {
 
     public abstract boolean isFlammable();
 
-    /** Base colour of the placeholder art (and of this tile on the minimap). */
+    /** Placeholder art colour, also used on the minimap. */
     public abstract Color getFallbackColor();
 
     /** Name of the image in AssetManager, e.g. "floor" loads images/floor.png. */
@@ -49,12 +49,12 @@ public abstract class Tile implements Drawable {
         return false;
     }
 
-    /** Is this tile on fire? Only Fire says yes. Used for fire damage and spreading. */
+    /** Only Fire says yes. */
     public boolean isBurning() {
         return false;
     }
 
-    /** Is this the way out? Only Exit says yes. Used for delivering survivors. */
+    /** Only Exit says yes. */
     public boolean isExit() {
         return false;
     }
@@ -69,10 +69,7 @@ public abstract class Tile implements Drawable {
         return false;
     }
 
-    /**
-     * Does the dog's scent pass through this tile? Wherever you can see through,
-     * and also rubble and taped doors (Rubble and Barrier say yes).
-     */
+    /** Defaults to isSeeThrough(); Rubble and Barrier also let scent through. */
     public boolean letsScentThrough() {
         return isSeeThrough();
     }
@@ -87,35 +84,32 @@ public abstract class Tile implements Drawable {
         return false;
     }
 
-    /** Called on every tile when an aftershock hits. CrackedFloor reacts. */
+    /** Called on every tile when an aftershock hits; only CrackedFloor reacts. */
     public void onAftershock(GameBoard board) {
         // Most tiles do nothing.
     }
 
-    /** Called on every tile on every world tick. Fire reacts (it burns out). */
-    /**
-     * Walking into this tile takes a fire extinguisher from it. Returns true the
-     * one time that happens (only ExtinguisherWall); every other tile: false.
-     */
+    /** Called when a rescuer walks into this tile; true the one time ExtinguisherWall hands one over. */
     public boolean takeExtinguisher() {
         return false;
     }
 
-    /** Called every frame. Most tiles do nothing; the training dummy's practice timer counts down. */
+    /** Called every frame; only the training dummy uses it. */
     public void update(double seconds) {
         // nothing by default
     }
 
-    /** Seconds on a practice timer shown under this tile, or -1 for none (only the training dummy). */
+    /** Seconds on the timer shown under this tile, or -1 for none (only the training dummy has one). */
     public double getPracticeSeconds() {
         return -1;
     }
 
-    /** The Medic treats this tile (only isTreatable() ones react). */
+    /** Only isTreatable() tiles react. */
     public void treat(double seconds) {
         // nothing by default
     }
 
+    /** Called on every tile each world tick; Fire overrides it to burn out. */
     public void onWorldTick(GameBoard board) {
         // Most tiles do nothing.
     }
@@ -136,7 +130,7 @@ public abstract class Tile implements Drawable {
         return col;
     }
 
-    /** Draws the tile's sprite (frame getImageFrame() of its sheet), or the placeholder art if it's missing. */
+    /** Draws the sprite, or the placeholder art if it's missing. */
     @Override
     public void draw(Painter painter, float x, float y, float size, AssetManager assets) {
         TextureRegion image = assets.getFrame(getImageKey(), 0, getImageFrame(),
@@ -149,9 +143,8 @@ public abstract class Tile implements Drawable {
     }
 
     /**
-     * Draws the tile on the map, where it can see its neighbours. By default: the
-     * tile, then the soft shadow a wall casts on the tile below it or to its right
-     * (light comes from the top-left). Wall overrides this to pick its shape.
+     * Draws with access to the neighbours: by default adds the shadow a wall casts
+     * on the tile below or right of it (light comes from the top-left).
      */
     public void drawOnBoard(Painter painter, float x, float y, float size, AssetManager assets, GameBoard board) {
         draw(painter, x, y, size, assets);
@@ -174,25 +167,22 @@ public abstract class Tile implements Drawable {
         }
     }
 
-    /** Which frame of the sprite sheet to draw: a variant, or an animation frame. 0 by default. */
+    /** A variant or animation frame of the sprite sheet. */
     protected int getImageFrame() {
         return 0;
     }
 
-    /** Is this a wall (it gets the wall's shape and casts shadows)? Only Wall says yes. */
+    /** Walls get a shaped sprite and cast shadows. Only Wall says yes. */
     public boolean isWall() {
         return false;
     }
 
-    /**
-     * Can sight and the dog's scent pass over this tile? Anything you can walk on,
-     * plus low furniture (Prop) that blocks walking but not looking.
-     */
+    /** Anything walkable, plus low furniture (Prop) that blocks walking but not sight. */
     public boolean isSeeThrough() {
         return isWalkable();
     }
 
-    /** Picks one of several looks for this tile, the same one every frame (weights: how common each is). */
+    /** Picks a look that stays the same every frame; weights say how common each is. */
     protected int pickVariant(int... weights) {
         int total = 0;
         for (int weight : weights) {
@@ -208,7 +198,7 @@ public abstract class Tile implements Drawable {
         return 0;
     }
 
-    /** Shape art used until sprites exist. Subclasses add their own details. */
+    /** Placeholder art when the sprite is missing; subclasses add details. */
     protected void drawFallback(Painter painter, float x, float y, float size) {
         painter.fillRect(getFallbackColor(), x, y, size, size);
         painter.outlineRect(GRID_LINE, x, y, size, size, 1);

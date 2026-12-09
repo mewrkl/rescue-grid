@@ -106,7 +106,7 @@ class RescuerTest {
         assertEquals(1, board.getRescuedCount());
     }
 
-    /** Bug found in play: leading a green survivor stopped the Medic treating a red one in front of them. */
+    /** Leading a green survivor must not stop the Medic treating a red one in front of them. */
     @Test
     void theMedicTreatsTheSurvivorInFrontEvenWhileLeadingSomeone() throws InvalidMoveException {
         GameBoard small = new LevelLoader().parse(new String[] {

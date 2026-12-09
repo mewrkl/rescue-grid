@@ -8,13 +8,11 @@ import rescuegrid.model.Survivor;
 import rescuegrid.model.rescuers.Rescuer;
 
 /**
- * Works out the objective checklist shown on the map: found, rescued, leave,
- * plus one "next step" line that tells the player what to do right now.
- * It only reads the game.
+ * Works out the objective checklist shown on the map and a "next step" line
+ * telling the player what to do right now. It only reads the game.
  */
 public class ObjectiveTracker {
 
-    /** The checklist: find the survivors, rescue enough, then leave. */
     public List<Objective> getObjectives(GameBoard board, TurnManager turns, LevelData level) {
         int total = board.getSurvivors().size();
         int found = 0;
@@ -31,7 +29,6 @@ public class ObjectiveTracker {
         return list;
     }
 
-    /** One short instruction for what to do right now. */
     public String getNextStep(GameBoard board, TurnManager turns) {
         Rescuer rescuer = board.getActiveRescuer();
         if (rescuer.isCarrying() || rescuer.isLeading()) {
@@ -52,9 +49,8 @@ public class ObjectiveTracker {
     }
 
     /**
-     * A number that changes whenever the player gets somewhere: someone found,
-     * freed, stabilised, picked up or rescued. GamePanel gives a hint when it
-     * hasn't changed for a while.
+     * A number that changes whenever someone is found, freed, stabilised, picked
+     * up or rescued. GamePanel gives a hint when it hasn't changed for a while.
      */
     public int getProgressMark(GameBoard board) {
         int mark = 0;

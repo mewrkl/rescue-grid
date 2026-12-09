@@ -6,9 +6,8 @@ import com.badlogic.gdx.utils.Align;
 import rescuegrid.assets.SoundManager;
 
 /**
- * Settings, reached from the main menu and from the pause menu: music and
- * sound volume, fullscreen, and resetting saved progress (after an
- * "Are you sure?"). Every setting is saved for next time.
+ * Settings, reached from the main menu and the pause menu: music and sound
+ * volume, fullscreen, and resetting saved progress. Every setting is saved.
  */
 public class OptionsPanel extends BaseScreen {
 

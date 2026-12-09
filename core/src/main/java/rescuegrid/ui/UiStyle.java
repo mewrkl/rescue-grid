@@ -35,6 +35,7 @@ public class UiStyle implements Disposable {
     public static final Color TEXT = Painter.hex(0xEDEDED);
     public static final Color TEXT_SECONDARY = Painter.hex(0xA0A0A0);
     public static final Color WARNING = Painter.hex(0xF59E0B);
+    public static final Color SUCCESS = Painter.hex(0x4ADE80); // done, saved, the way out
     public static final Color ERROR = Painter.hex(0xF87171);
 
     /** The one accent colour: the menu option that is selected right now. */
@@ -121,7 +122,7 @@ public class UiStyle implements Disposable {
         return signFont;
     }
 
-    /** Body text in Jersey 10. The colour can be changed later with setColor. */
+    /** Body text in Jersey 10. */
     public Label label(String text, Color color) {
         Label label = new Label(text, textStyle());
         label.setColor(color);
@@ -135,7 +136,7 @@ public class UiStyle implements Disposable {
         return label;
     }
 
-    /** One shared style per font (Scene2D styles are shared between widgets, never edited). */
+    /** One style per font; Scene2D shares styles between widgets, so never edit them. */
     public Label.LabelStyle textStyle() {
         return labelStyles.computeIfAbsent(TEXT_KEY, k -> new Label.LabelStyle(find(TEXT_KEY), Color.WHITE));
     }
@@ -145,7 +146,7 @@ public class UiStyle implements Disposable {
         return labelStyles.computeIfAbsent(key, k -> new Label.LabelStyle(find(key), Color.WHITE));
     }
 
-    /** A keyboard key drawn as a small rounded "keycap" with its name on it, e.g. [W] or [ESC]. */
+    /** A key name on a small rounded keycap, e.g. [W] or [ESC]. */
     public Label keycap(String key) {
         Label.LabelStyle style = new Label.LabelStyle(find(TEXT_KEY), Color.WHITE);
         style.background = keycapBackground;
@@ -155,7 +156,6 @@ public class UiStyle implements Disposable {
         return label;
     }
 
-    /** A short message floating over the map (see Toast). */
     public Label.LabelStyle toastStyle() {
         return toastStyle;
     }
@@ -174,12 +174,12 @@ public class UiStyle implements Disposable {
         return new TextureRegionDrawable(whitePixel).tint(color);
     }
 
-    /** Background for a floating card (the pause box): raised surface, hairline border, 24 px padding. */
+    /** Raised surface, hairline border, 24 px padding. */
     public Drawable card() {
         return padded(roundedBox(SURFACE, BORDER, 1, CARD_RADIUS), 24, 24);
     }
 
-    /** A smaller floating card (the objective tracker): same look, 16 px padding. */
+    /** Same look as card(), with 16 px padding. */
     public Drawable smallCard() {
         return padded(roundedBox(SURFACE, BORDER, 1, CARD_RADIUS), 16, 16);
     }

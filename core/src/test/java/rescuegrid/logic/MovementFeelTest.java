@@ -11,8 +11,8 @@ import rescuegrid.model.GameBoard;
 import rescuegrid.model.rescuers.Rescuer;
 
 /**
- * How walking feels (decision 0034): an even pace while a key is held, no glide
- * after letting go, and tapping no faster than holding. Frames are 1/60 s, like the game.
+ * How walking feels: an even pace while a key is held, no glide after letting
+ * go, and tapping no faster than holding. Frames are 1/60 s, like the game.
  */
 class MovementFeelTest {
 
@@ -84,9 +84,10 @@ class MovementFeelTest {
         GameBoard[] board = new GameBoard[1];
         Rescuer rescuer = rescuerInACorridor(board);
         int startCol = rescuer.getCol();
-        frame(board[0], rescuer, true);
-        frame(board[0], rescuer, true);
-        frame(board[0], rescuer, true); // half of a 6-frame step
+        int halfStep = (int) Math.round(Rescuer.STEP_DELAY / FRAME / 2); // whatever the walking speed
+        for (int i = 0; i < halfStep; i++) {
+            frame(board[0], rescuer, true);
+        }
         assertTrue(rescuer.getDrawCol() - startCol > 0.6, "eased out: past halfway at half time");
     }
 }

@@ -9,18 +9,10 @@ import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 
 /**
- * Makes every sound effect and both music loops for Rescue Grid, as WAV files.
- *
- * This is a small "chiptune" synthesizer, the same idea as the sfxr/jsfxr tools
- * used for retro games: every sound is built from a few basic waves
- * (square, triangle, saw, noise) whose pitch and volume change over time.
- *
- * It is NOT part of the game. Run it once from the project folder and it writes
- * the files into assets/sounds and assets/music:
- *
- *     java tools/SoundMaker.java
- *
- * Change a number below and run it again to tweak a sound.
+ * A small chiptune synthesizer, in the spirit of sfxr, that makes every sound
+ * effect and both music loops for Rescue Grid as WAV files. Not part of the game:
+ * run "java tools/SoundMaker.java" from the project folder and it writes them
+ * into assets/sounds and assets/music.
  */
 public class SoundMaker {
 
@@ -35,13 +27,11 @@ public class SoundMaker {
         sounds.mkdirs();
         music.mkdirs();
 
-        // ----- Interface -----
         save(sounds, "click", tone(Wave.SQUARE, 1400, 1100, 0.025, 1), 0.35);
         save(sounds, "switch", concat(tone(Wave.SQUARE, 660, 660, 0.05, 1), tone(Wave.SQUARE, 990, 990, 0.07, 1)), 0.35);
         save(sounds, "denied", concat(tone(Wave.SQUARE, 160, 140, 0.07, 1), silence(0.03),
                 tone(Wave.SQUARE, 140, 120, 0.09, 1)), 0.4);
 
-        // ----- Rescuers -----
         save(sounds, "step", mix(tone(Wave.NOISE, 1800, 600, 0.05, 0.5), tone(Wave.TRIANGLE, 150, 80, 0.05, 1)), 0.18);
         double[] barkPart = mix(tone(Wave.SAW, 620, 260, 0.11, 1), tone(Wave.NOISE, 4000, 2000, 0.11, 0.35));
         save(sounds, "bark", concat(barkPart, silence(0.06), barkPart), 0.6);
@@ -60,7 +50,6 @@ public class SoundMaker {
         save(sounds, "hurt", tone(Wave.SQUARE, 320, 110, 0.18, 1), 0.4);
         save(sounds, "downed", mix(tone(Wave.SQUARE, 420, 50, 0.7, 1), tone(Wave.TRIANGLE, 210, 40, 0.7, 1)), 0.45);
 
-        // ----- The building -----
         double[] crackle = lowpass(tone(Wave.NOISE, 2500, 1500, 0.3, 0.4), 0.5);
         for (int i = 0; i < 6; i++) {
             mixInto(crackle, tone(Wave.NOISE, 8000, 8000, 0.015, 1), RANDOM.nextInt((int) (RATE * 0.27)));
@@ -73,7 +62,6 @@ public class SoundMaker {
         save(sounds, "survivor_lost", concat(note(Wave.TRIANGLE, 67, 0.18, 1.0), note(Wave.TRIANGLE, 64, 0.18, 1.0),
                 note(Wave.TRIANGLE, 60, 0.4, 0.8)), 0.55);
 
-        // ----- End of mission -----
         double[] fanfare = concat(note(Wave.SQUARE, 72, 0.1, 1.0), note(Wave.SQUARE, 76, 0.1, 1.0),
                 note(Wave.SQUARE, 79, 0.1, 1.0), note(Wave.SQUARE, 84, 0.14, 1.0),
                 note(Wave.SQUARE, 79, 0.1, 1.0), note(Wave.SQUARE, 84, 0.5, 0.6));
@@ -84,22 +72,16 @@ public class SoundMaker {
         save(sounds, "failure", concat(note(Wave.TRIANGLE, 67, 0.22, 0.8), note(Wave.TRIANGLE, 65, 0.22, 0.8),
                 note(Wave.TRIANGLE, 63, 0.22, 0.8), note(Wave.TRIANGLE, 60, 0.7, 0.6)), 0.6);
 
-        // ----- Music -----
         save(music, "menu", menuMusic(), 0.5);
         save(music, "gameplay", gameplayMusic(), 0.45);
-        // Added 2026-11-15, after the music so the earlier sounds stay exactly the same.
+        // New sounds go last: they share RANDOM, so one added earlier would change every sound after it.
         save(sounds, "radio", concat(tone(Wave.NOISE, 3000, 2000, 0.06, 0.4), tone(Wave.SQUARE, 1200, 1200, 0.05, 1),
                 silence(0.03), tone(Wave.SQUARE, 1500, 1500, 0.08, 1)), 0.3);
         save(sounds, "help_call", concat(tone(Wave.TRIANGLE, 700, 900, 0.12, 1), silence(0.05),
                 tone(Wave.TRIANGLE, 900, 650, 0.2, 1)), 0.22);
-        // Added 2026-11-16, last again so every earlier sound stays exactly the same: the extinguisher's hiss.
         save(sounds, "spray", lowpass(tone(Wave.NOISE, 6000, 2500, 0.45, 0.8), 0.6), 0.4);
         System.out.println("Done. Files written to assets/sounds and assets/music.");
     }
-
-    // =====================================================================
-    // Music
-    // =====================================================================
 
     /** Calm loop: A minor arpeggios over a soft bass, melody on the second pass. About 46 s. */
     static double[] menuMusic() {
@@ -177,10 +159,6 @@ public class SoundMaker {
         }
         return song;
     }
-
-    // =====================================================================
-    // Building blocks
-    // =====================================================================
 
     /** A sound whose pitch slides from startHz to endHz, with a quick attack and a fade-out. */
     static double[] tone(Wave wave, double startHz, double endHz, double seconds, double volume) {
@@ -291,7 +269,6 @@ public class SoundMaker {
         return out;
     }
 
-    /** Plays two sounds at the same time. */
     static double[] mix(double[] a, double[] b) {
         double[] out = new double[Math.max(a.length, b.length)];
         mixInto(out, a, 0);

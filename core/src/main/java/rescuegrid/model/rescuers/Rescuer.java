@@ -13,16 +13,16 @@ import rescuegrid.model.Survivor;
 import rescuegrid.model.tiles.Tile;
 
 /**
- * A member of the rescue team: a Medic, Engineer or DogHandler.
- * Health, cooldown and the move timer are private and only change through
- * takeDamage(), startCooldown() and tick(). Each subclass has its own specialAction().
+ * A member of the rescue team: a Medic, Engineer or DogHandler, each with its own
+ * specialAction(). Health, cooldown and the move timer change only through
+ * takeDamage(), startCooldown() and tick().
  */
 public abstract class Rescuer implements Drawable {
 
     public static final int MAX_HEALTH = 5;
-    public static final double STEP_DELAY = 0.10;       // seconds per tile
-    public static final double CARRY_STEP_DELAY = 0.20; // seconds per tile while carrying
-    /** Letting go of the key mid-step: the rest of the slide takes at most this long (decision 0034). */
+    public static final double STEP_DELAY = 0.15;       // seconds per tile
+    public static final double CARRY_STEP_DELAY = 0.30; // seconds per tile while carrying
+    /** After the key is released mid-step, the rest of the slide takes at most this long. */
     public static final double FINISH_SECONDS = 0.04;
     private static final double EASE = 0.5; // 0 = even speed; 1 = full ease-out (fast start, gentle stop)
 
@@ -34,7 +34,7 @@ public abstract class Rescuer implements Drawable {
 
     private int row;
     private int col;
-    private int prevRow;            // where the last step started (for smooth sliding)
+    private int prevRow;            // where the last step started, for sliding
     private int prevCol;
     private int health;
     private Survivor carriedSurvivor;
@@ -42,10 +42,10 @@ public abstract class Rescuer implements Drawable {
     private Direction facing;
     private double specialCooldown; // seconds until the special can be used again
     private double moveTimer;       // seconds until the next step is allowed (below 0: time owed to the next step)
-    private double stepDuration;    // how long the current step takes
+    private double stepDuration;    // seconds
     private double slideLeft;       // seconds left of the sliding picture (can end before moveTimer)
-    private double slideLength;     // how long the whole slide takes
-    private double hurtFlash;       // seconds left of the red "ouch" flash
+    private double slideLength;     // seconds
+    private double hurtFlash;       // seconds left of the red hurt flash
     private double kneelSeconds;    // seconds left kneeling (the Medic treating someone)
     private int stepCount;          // steps taken, so the walk alternates left and right foot
 
@@ -64,15 +64,11 @@ public abstract class Rescuer implements Drawable {
         this.hurtFlash = 0;
     }
 
-    /**
-     * The rescuer's special ability. Returns a short message for the HUD on
-     * success, and throws InvalidMoveException if it can't be used right now.
-     */
+    /** Returns a short HUD message, or throws if the ability can't be used right now. */
     public abstract String specialAction(GameBoard board) throws InvalidMoveException;
 
     public abstract String getSpecialName();
 
-    /** Name of the sound to play when the special works. */
     public abstract String getSpecialSound();
 
     public abstract double getCooldownSeconds();
@@ -83,13 +79,12 @@ public abstract class Rescuer implements Drawable {
 
     public abstract Color getFallbackColor();
 
-    /** Draws the small symbol that shows who this is (red cross, hard hat, paw). */
+    /** The role symbol: red cross, hard hat or paw. */
     protected abstract void drawRoleIcon(Painter painter, float x, float y, float size);
 
-    /** Called every frame with the seconds since the last frame. */
     public void tick(double seconds) {
-        // A step that ends part-way through a frame keeps the leftover, so held walking
-        // keeps an even pace (one frame's worth at most; standing still owes nothing).
+        // A step that ends mid-frame carries the leftover into the next one so held
+        // walking keeps an even pace; standing still owes nothing.
         moveTimer = moveTimer > 0 ? moveTimer - seconds : 0;
         slideLeft = Math.max(0, slideLeft - seconds);
         specialCooldown = Math.max(0, specialCooldown - seconds);
@@ -100,7 +95,6 @@ public abstract class Rescuer implements Drawable {
     public static final double KNEEL_SECONDS = 0.8;
     private static final int KNEEL_PIXELS = 4; // how far the body drops
 
-    /** Kneels for a moment (the Medic treating someone). */
     protected void startKneel() {
         kneelSeconds = KNEEL_SECONDS;
     }
@@ -109,10 +103,7 @@ public abstract class Rescuer implements Drawable {
         return kneelSeconds > 0;
     }
 
-    /**
-     * The survivor the last special action helped, for the effect on the map, or
-     * null (the Medic overrides it: the person just treated).
-     */
+    /** For the effect on the map; null unless overridden (the Medic returns who it treated). */
     public Survivor getLastHelped() {
         return null;
     }
@@ -130,17 +121,16 @@ public abstract class Rescuer implements Drawable {
         specialCooldown = getCooldownSeconds();
     }
 
-    /** A short recharge after a use that found nothing, so a miss doesn't cost the full wait. */
+    /** Used after a miss, so it doesn't cost the full wait. */
     protected void startShortCooldown(double seconds) {
         specialCooldown = Math.min(seconds, getCooldownSeconds());
     }
 
-    /** How long one step takes: slower while carrying someone. */
     public double getStepDelay() {
         return isCarrying() ? CARRY_STEP_DELAY : STEP_DELAY;
     }
 
-    /** Moves to (newRow, newCol). The caller has already checked the step is legal. */
+    /** Does no checks: the caller must already have checked the step is legal. */
     public void moveTo(int newRow, int newCol) {
         prevRow = row;
         prevCol = col;
@@ -159,10 +149,7 @@ public abstract class Rescuer implements Drawable {
         }
     }
 
-    /**
-     * Takes over from the role that was on the map: same spot, same facing, the
-     * same step in progress, and whoever they were carrying.
-     */
+    /** Copies the previous role's position, facing, step in progress and survivors. */
     public void takeOver(Rescuer previous) {
         row = previous.row;
         col = previous.col;
@@ -180,7 +167,6 @@ public abstract class Rescuer implements Drawable {
         previous.follower = null;
     }
 
-    /** Moves onto the given tile. */
     public void moveTo(Tile target) {
         moveTo(target.getRow(), target.getCol());
     }
@@ -193,23 +179,17 @@ public abstract class Rescuer implements Drawable {
         return facing;
     }
 
-    /** The tile directly in front of the rescuer (null if off the map). */
-    /**
-     * The tiles this role's ability reaches, to show on the map (true = reached),
-     * or null if the ability only acts on the faced tile. Only the Dog Handler has one.
-     */
+    /** Tiles the ability reaches, for the map; null if it only acts on the faced tile. */
     public boolean[][] getAbilityReach(GameBoard board) {
         return null;
     }
 
+    /** Null if off the map. */
     public Tile getFacedTile(GameBoard board) {
         return board.getTile(row + facing.getRowChange(), col + facing.getColChange());
     }
 
-    /**
-     * Where to draw the rescuer: part-way between tiles during a step, so
-     * movement slides (halfway from row 5 to row 6 gives 5.5).
-     */
+    /** Part-way between tiles during a step, so movement slides. */
     public double getDrawRow() {
         return prevRow + (row - prevRow) * stepProgress();
     }
@@ -218,10 +198,7 @@ public abstract class Rescuer implements Drawable {
         return prevCol + (col - prevCol) * stepProgress();
     }
 
-    /**
-     * How far the picture has slid: 0.0 at the start of a step, 1.0 when it's there.
-     * Eased out: quicker at the start, so the rescuer answers the key at once.
-     */
+    /** 0.0 to 1.0 over a step, eased out so the rescuer answers the key at once. */
     public double stepProgress() {
         if (slideLength <= 0 || slideLeft <= 0) {
             return 1.0;
@@ -231,9 +208,9 @@ public abstract class Rescuer implements Drawable {
     }
 
     /**
-     * The player let go of the key: finish the slide within FINISH_SECONDS, from
-     * where it is now (no jump). Only the picture hurries; the next step still
-     * waits the full step time, so tapping is no faster than holding.
+     * Called when the key is released: finishes the slide within FINISH_SECONDS
+     * without a jump. Only the picture hurries; the next step still waits the full
+     * step time, so tapping is no faster than holding.
      */
     public void finishSlide() {
         if (slideLeft <= FINISH_SECONDS) {
@@ -242,6 +219,14 @@ public abstract class Rescuer implements Drawable {
         double t = 1.0 - slideLeft / slideLength;
         slideLeft = FINISH_SECONDS;
         slideLength = FINISH_SECONDS / (1.0 - t);
+    }
+
+    /**
+     * Used while the game is frozen: only the slide moves on, so it ends on its
+     * tile instead of finishing after play resumes.
+     */
+    public void settleSlide(double seconds) {
+        slideLeft = Math.max(0, slideLeft - seconds);
     }
 
     public void takeDamage(int amount) {
@@ -253,6 +238,16 @@ public abstract class Rescuer implements Drawable {
         return health <= 0;
     }
 
+    /** Training only: back to full health after the aftershock drill. */
+    public void recover() {
+        health = MAX_HEALTH;
+    }
+
+    /** Training only. */
+    public void clearCooldown() {
+        specialCooldown = 0;
+    }
+
     public void pickUp(Survivor survivor) {
         if (carriedSurvivor != null) {
             return;
@@ -262,7 +257,6 @@ public abstract class Rescuer implements Drawable {
         survivor.moveTo(row, col);
     }
 
-    /** A minor survivor starts walking behind this rescuer. */
     public void lead(Survivor survivor) {
         if (follower != null) {
             return;
@@ -271,7 +265,7 @@ public abstract class Rescuer implements Drawable {
         survivor.markFollowing();
     }
 
-    /** The follower stops following (they were lost), and is returned (or null). */
+    /** Used when the follower is lost; returns them, or null. */
     public Survivor releaseFollower() {
         Survivor released = follower;
         if (released != null) {
@@ -281,7 +275,7 @@ public abstract class Rescuer implements Drawable {
         return released;
     }
 
-    /** At the Exit: hands over the carried survivor and the follower. Returns how many were saved. */
+    /** At the Exit: rescues the carried survivor and the follower; returns how many. */
     public int deliverAll() {
         int saved = 0;
         if (deliverSurvivor() != null) {
@@ -295,10 +289,7 @@ public abstract class Rescuer implements Drawable {
         return saved;
     }
 
-    /**
-     * The survivor lying on this rescuer's tile, or else on the tile they face
-     * (null if neither). Used to treat, free or call backup for someone.
-     */
+    /** The survivor on this tile, else on the faced tile, or null. */
     public Survivor findSurvivorNearby(GameBoard board) {
         Survivor here = board.getSurvivorAt(row, col);
         if (here != null) {
@@ -308,21 +299,16 @@ public abstract class Rescuer implements Drawable {
         return faced == null ? null : board.getSurvivorAt(faced.getRow(), faced.getCol());
     }
 
-    /** True if Q would call backup right now: a stabilised critical survivor is here or faced. */
     public boolean canCallBackup(GameBoard board) {
         Survivor survivor = findSurvivorNearby(board);
         return survivor != null && survivor.canCallBackup();
     }
 
-    /**
-     * True if E has something to act on right now (the HUD dims the key when not).
-     * The Dog Handler can always sniff; the others override this.
-     */
+    /** The HUD dims E when false. The Dog Handler can always sniff; the others override this. */
     public boolean hasSpecialTarget(GameBoard board) {
         return true;
     }
 
-    /** Any role can radio for backup (Q) for a stabilised critical survivor nearby. */
     public String callBackup(GameBoard board) throws InvalidMoveException {
         Survivor survivor = findSurvivorNearby(board);
         if (survivor == null) {
@@ -332,7 +318,7 @@ public abstract class Rescuer implements Drawable {
         return "Backup is on the way. You can keep searching";
     }
 
-    /** Puts the carried survivor down on this tile and returns them (or null). */
+    /** Returns the dropped survivor, or null. */
     public Survivor dropSurvivor() {
         Survivor dropped = carriedSurvivor;
         if (dropped != null) {
@@ -342,7 +328,7 @@ public abstract class Rescuer implements Drawable {
         return dropped;
     }
 
-    /** Hands the carried survivor over at the Exit. Returns them (or null). */
+    /** Marks the carried survivor rescued and returns them, or null. */
     public Survivor deliverSurvivor() {
         Survivor delivered = carriedSurvivor;
         if (delivered != null) {
@@ -384,10 +370,7 @@ public abstract class Rescuer implements Drawable {
         return specialCooldown;
     }
 
-    /**
-     * Draws the rescuer in a square, as in the HUD and menus: the sprite standing
-     * and facing us (narrower than it is tall, so it is centred), or the placeholder.
-     */
+    /** Draws in a square for the HUD and menus, with the narrower sprite centred. */
     @Override
     public void draw(Painter painter, float x, float y, float size, AssetManager assets) {
         TextureRegion image = assets.getFrame(getImageKey(), Direction.DOWN.ordinal(), 0,
@@ -401,11 +384,7 @@ public abstract class Rescuer implements Drawable {
         drawBadges(painter, x, y, size, assets);
     }
 
-    /**
-     * Draws the rescuer on the map at their tile (x, y). The sprite is 1.5 tiles
-     * tall, so the head reaches into the tile above (the angled view). It faces
-     * the way they face and steps with alternate feet while moving.
-     */
+    /** The sprite is 1.5 tiles tall, so the head reaches into the tile above. */
     public void drawOnMap(Painter painter, float x, float y, float size, AssetManager assets) {
         TextureRegion image = assets.getFrame(getImageKey(), facing.ordinal(), getWalkFrame(),
                 AssetManager.TILE_PIXELS, AssetManager.CHARACTER_PIXELS);
@@ -415,7 +394,7 @@ public abstract class Rescuer implements Drawable {
         }
         float height = size * AssetManager.CHARACTER_PIXELS / AssetManager.TILE_PIXELS;
         if (isKneeling()) {
-            // Kneeling: the body drops a few pixels and the legs fold under (the bottom rows are left out).
+            // Kneeling: leave out the bottom rows so the body drops a few pixels.
             int rows = AssetManager.CHARACTER_PIXELS - KNEEL_PIXELS;
             // Frames are stored flipped (y-down), so their region starts at the bottom edge:
             // flip a copy back, take the top rows, and flip it again.
@@ -440,19 +419,18 @@ public abstract class Rescuer implements Drawable {
         return 1 + stepCount % 2;
     }
 
-    /** The carry badge (top right) and the red flash when hurt. */
     private void drawBadges(Painter painter, float x, float y, float size, AssetManager assets) {
         if (isCarrying()) {
             drawCarryBadge(painter, x, y, size, assets);
         }
         if (hurtFlash > 0) {
             Color flash = new Color(HURT);
-            flash.a = (float) (0.63 * hurtFlash / HURT_FLASH_SECONDS); // fades out
+            flash.a = (float) (0.63 * hurtFlash / HURT_FLASH_SECONDS);
             painter.fillOval(flash, x + size / 8, y + size / 8, size * 3 / 4, size * 3 / 4);
         }
     }
 
-    /** Placeholder: shadow, coloured body, role icon, and a dot showing which way they face. */
+    /** Placeholder when there is no sprite; the dot shows which way they face. */
     private void drawFallback(Painter painter, float x, float y, float size) {
         float margin = size / 8;
         float body = size - 2 * margin;
@@ -468,7 +446,6 @@ public abstract class Rescuer implements Drawable {
         painter.outlineOval(OUTLINE, dotX, dotY, dot, dot, 1);
     }
 
-    /** A small yellow badge in the corner while carrying a survivor. */
     private void drawCarryBadge(Painter painter, float x, float y, float size, AssetManager assets) {
         float badge = size / 3;
         float badgeX = x + size - badge;

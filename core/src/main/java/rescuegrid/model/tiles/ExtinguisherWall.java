@@ -7,9 +7,8 @@ import rescuegrid.graphics.Painter;
 import rescuegrid.model.GameBoard;
 
 /**
- * A wall with a red fire extinguisher hanging on it. Walking into it takes the
- * extinguisher (takeExtinguisher), leaving an empty bracket. Place it on a wall
- * with floor below, so its brick front (and the extinguisher) faces the player.
+ * A wall with a fire extinguisher on it; walking into it takes the extinguisher.
+ * Place it where there is floor below, so the extinguisher faces the player.
  * Written in level files as 'Z' (decision 0033).
  */
 public class ExtinguisherWall extends Wall {
@@ -27,7 +26,6 @@ public class ExtinguisherWall extends Wall {
         super(row, col);
     }
 
-    /** The first walk into it takes the extinguisher; after that it is a plain wall with a bracket. */
     @Override
     public boolean takeExtinguisher() {
         if (taken) {
@@ -49,7 +47,7 @@ public class ExtinguisherWall extends Wall {
         drawExtinguisher(painter, x, y, size);
     }
 
-    /** In sprite pixels (16 per tile): a bracket, and while it is there a red cylinder with a hose. */
+    /** Coordinates are in sprite pixels, 16 per tile. */
     private void drawExtinguisher(Painter painter, float x, float y, float size) {
         float p = size / 16;
         painter.fillRect(METAL, x + 5 * p, y + 12 * p, 6 * p, p);           // the bracket

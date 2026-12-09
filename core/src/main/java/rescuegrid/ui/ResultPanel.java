@@ -12,8 +12,7 @@ import rescuegrid.model.GameBoard;
 
 /**
  * The end-of-mission screen: the result, stars for the three goals (filled in
- * one by one), why it failed and a tip, and what to do next. Stars are the only
- * grade (decision 0018). The game waits here until the player picks an option.
+ * one by one), why it failed with a tip, and what to do next.
  */
 public class ResultPanel extends BaseScreen {
 
@@ -45,7 +44,6 @@ public class ResultPanel extends BaseScreen {
         tipLabel.setWrap(true);
         tipLabel.setAlignment(Align.center);
 
-        // Three big stars in a row.
         bigStars = new StarIcon[MissionReport.STAR_COUNT];
         starRow = new Table();
         for (int i = 0; i < bigStars.length; i++) {
@@ -53,7 +51,6 @@ public class ResultPanel extends BaseScreen {
             starRow.add(icon(bigStars[i], BIG_STAR)).size(BIG_STAR).padLeft(i == 0 ? 0 : 16);
         }
 
-        // Left column: each goal with a small star.
         goalStars = new StarIcon[MissionReport.STAR_COUNT];
         goalLabels = new Label[MissionReport.STAR_COUNT];
         goalList = new Table();

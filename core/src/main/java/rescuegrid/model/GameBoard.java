@@ -44,10 +44,7 @@ public class GameBoard {
         return grid[row][col];
     }
 
-    /**
-     * Replaces a tile (fire spreading, rubble cleared, floor collapsing).
-     * The new tile keeps the old one's explored flag so the fog doesn't return.
-     */
+    /** The new tile keeps the old one's explored flag so the fog doesn't return. */
     public void replaceTile(int row, int col, Tile newTile) {
         Tile oldTile = grid[row][col];
         if (oldTile != null && oldTile.isExplored()) {
@@ -56,10 +53,7 @@ public class GameBoard {
         grid[row][col] = newTile;
     }
 
-    /**
-     * Opens every training door with this gate number: each one becomes Floor.
-     * Returns where the doors were ({row, col} each), so they can be pointed out.
-     */
+    /** Training only: turns every door with this gate number into Floor; returns their {row, col}. */
     public List<int[]> openGate(int gate) {
         List<int[]> opened = new ArrayList<>();
         for (int row = 0; row < getRows(); row++) {
@@ -73,7 +67,7 @@ public class GameBoard {
         return opened;
     }
 
-    /** Adds a role to the team. The first one added is the one on the map. */
+    /** The first rescuer added starts on the map. */
     public void addRescuer(Rescuer rescuer) {
         team.add(rescuer);
     }
@@ -82,7 +76,6 @@ public class GameBoard {
         return team;
     }
 
-    /** The rescuer on the map right now. */
     public Rescuer getActiveRescuer() {
         return team.getActive();
     }
@@ -91,10 +84,7 @@ public class GameBoard {
         survivors.add(survivor);
     }
 
-    /**
-     * Read-only view of all three roles (only one is on the map). Other classes
-     * can loop over it, but can't add or remove rescuers behind the board's back.
-     */
+    /** Read-only view of all three roles, including the two off the map. */
     public List<Rescuer> getRescuers() {
         return team.getMembers();
     }
@@ -123,12 +113,12 @@ public class GameBoard {
         return count;
     }
 
-    /** Survivors not yet rescued and not lost: still waiting, or being carried out. */
+    /** Includes survivors being carried. */
     public int getStillInsideCount() {
         return survivors.size() - getRescuedCount() - getLostCount();
     }
 
-    /** The rescuer on the map, if they are standing at (row, col); otherwise null. */
+    /** The active rescuer if standing at (row, col), otherwise null. */
     public Rescuer getRescuerAt(int row, int col) {
         Rescuer active = team.getActive();
         if (!active.isDowned() && active.getRow() == row && active.getCol() == col) {
@@ -137,8 +127,7 @@ public class GameBoard {
         return null;
     }
 
-    /** The survivor lying at (row, col) waiting for help, or null. */
-    /** Every frame: lets tiles that change by themselves move on (the training dummy's timer). */
+    /** Advances tiles that change on their own, such as the training dummy's timer. */
     public void updateTiles(double seconds) {
         for (Tile[] line : grid) {
             for (Tile tile : line) {
@@ -147,6 +136,7 @@ public class GameBoard {
         }
     }
 
+    /** The waiting survivor at (row, col), or null; carried survivors are skipped. */
     public Survivor getSurvivorAt(int row, int col) {
         for (Survivor survivor : survivors) {
             if (survivor.isWaiting() && survivor.getRow() == row && survivor.getCol() == col) {

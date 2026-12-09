@@ -6,7 +6,6 @@ package rescuegrid.logic;
  */
 public class GameEvent {
 
-    /** The kinds of things that can happen. */
     public enum Type {
         RESCUER_HURT,
         RESCUER_DOWNED,

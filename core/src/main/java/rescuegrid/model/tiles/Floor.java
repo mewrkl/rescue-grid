@@ -47,7 +47,6 @@ public class Floor extends Tile {
         return pickVariant(6, 2, 1, 1);
     }
 
-    /** Base colour plus a few small speckles so the floor looks like concrete. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         super.drawFallback(painter, x, y, size);

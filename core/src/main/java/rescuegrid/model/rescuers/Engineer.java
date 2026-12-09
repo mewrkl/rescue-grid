@@ -84,7 +84,6 @@ public class Engineer extends Rescuer {
         return COLOR;
     }
 
-    /** A yellow hard hat with a brim. */
     @Override
     protected void drawRoleIcon(Painter painter, float x, float y, float size) {
         float hatWidth = size / 2;

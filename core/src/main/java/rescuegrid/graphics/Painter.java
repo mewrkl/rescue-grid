@@ -46,7 +46,7 @@ public class Painter implements Disposable {
         return new Color(red / 255f, green / 255f, blue / 255f, alpha / 255f);
     }
 
-    /** e.g. hex(0xC2410C) */
+    /** From 0xRRGGBB. */
     public static Color hex(int rgb) {
         return rgb((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
     }
@@ -120,7 +120,7 @@ public class Painter implements Disposable {
         fillRect(color, x + width - thickness, y + thickness, thickness, height - 2 * thickness); // right
     }
 
-    /** A border made of dashes, e.g. to mark the tile a rescuer is facing. */
+    /** Dashes and the gaps between them are both {@code dash} pixels long. */
     public void dashedRect(Color color, float x, float y, float width, float height,
                            float thickness, float dash) {
         for (float d = 0; d < width; d += 2 * dash) {
@@ -206,7 +206,6 @@ public class Painter implements Disposable {
         }
     }
 
-    /** The border of a polygon: a line from each corner to the next, and back to the start. */
     public void outlinePolygon(Color color, float thickness, float... points) {
         int corners = points.length / 2;
         for (int i = 0; i < corners; i++) {
@@ -227,6 +226,21 @@ public class Painter implements Disposable {
         signFont.setColor(color);
         layout.setText(signFont, text);
         signFont.draw(batch, layout, centerX - layout.width / 2, topY);
+    }
+
+    /** text() at a whole-number scale (2 = twice as big), so the pixel font stays crisp. */
+    public void textScaled(String text, Color color, float centerX, float topY, int scale) {
+        signFont.getData().setScale(scale);
+        text(text, color, centerX, topY);
+        signFont.getData().setScale(1);
+    }
+
+    /** How wide text() would draw this at the given scale, in pixels. */
+    public float textWidth(String text, int scale) {
+        signFont.getData().setScale(scale);
+        layout.setText(signFont, text);
+        signFont.getData().setScale(1);
+        return layout.width;
     }
 
     /** Like text(), but on a box of colour `box`, so it can be read on any tile. */

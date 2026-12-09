@@ -4,12 +4,9 @@ import rescuegrid.model.GameBoard;
 import rescuegrid.model.rescuers.Rescuer;
 
 /**
- * What the result screen says about a finished mission: three star goals and
- * which were met, and, if it failed, why and one tip (decision 0014).
- *
- * The goals are separate, so a player can see what to do better:
- * 1. rescue the level's target, 2. rescue everyone, 3. no role went down.
- * A failed mission earns no stars. Training has no stars.
+ * What the result screen says about a finished mission: which of the three star
+ * goals were met (rescue the target, rescue everyone, no role went down) and, if
+ * it failed, why and one tip. A failed mission earns no stars.
  */
 public class MissionReport {
 
@@ -39,7 +36,7 @@ public class MissionReport {
         };
     }
 
-    /** The three goals as the player reads them, e.g. "Rescue 3 survivors". Also used by the briefing. */
+    /** The three goals as the player reads them; the briefing shows them too. */
     public static String[] goalsFor(LevelData level) {
         return new String[] {
             "Rescue " + level.getTarget() + " survivors",
@@ -52,7 +49,7 @@ public class MissionReport {
         return success;
     }
 
-    /** 0 to 3: one per goal met, and none at all for a failed mission. */
+    /** One per goal met; 0 for a failed mission. */
     public int getStars() {
         if (!success) {
             return 0;
@@ -74,11 +71,7 @@ public class MissionReport {
         return success && goalsMet[index];
     }
 
-    /**
-     * Why the level ended, with who was saved and lost, e.g. "Nobody is left
-     * inside: 4 saved, 2 lost". Used by the end card and the result screen, so
-     * a level never just stops without saying why.
-     */
+    /** Why the level ended and who was saved and lost, e.g. "Nobody is left inside: 4 saved, 2 lost". */
     public static String describeEnd(GameBoard board, LevelData level) {
         int saved = board.getRescuedCount();
         int lost = board.getLostCount();

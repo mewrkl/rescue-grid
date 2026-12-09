@@ -27,19 +27,17 @@ public class HazardManager {
     private final double spreadChance;
     private final List<Tile> plannedCollapses;
 
-    /** Seed and fire spread chance come from the level (LevelData). */
     public HazardManager(long seed, double spreadChance) {
         this.random = new Random(seed);
         this.spreadChance = spreadChance;
         this.plannedCollapses = new ArrayList<>();
     }
 
-    /** Uses the level's own seed and fire spread chance. */
     public HazardManager(LevelData level) {
         this(level.getSeed(), level.getFireSpreadChance());
     }
 
-    /** Step 1 of the tick: the rescuer on the map loses 1 health if they stand next to fire. */
+    /** The rescuer on the map loses 1 health if they stand next to fire. */
     public void applyFireDamage(GameBoard board, List<GameEvent> events) {
         Rescuer rescuer = board.getActiveRescuer();
         if (!rescuer.isDowned() && isNextToFire(board, rescuer.getRow(), rescuer.getCol())) {
@@ -47,9 +45,8 @@ public class HazardManager {
         }
     }
 
-    /** Step 2: each fire tries to spread to each flammable neighbour (spreadChance each). */
+    /** Each fire may spread to each flammable neighbour, with spreadChance per neighbour. */
     public void spreadFire(GameBoard board, List<GameEvent> events) {
-        // 1. Collect the tiles that will catch fire.
         List<Tile> catching = new ArrayList<>();
         boolean[][] alreadyChosen = new boolean[board.getRows()][board.getCols()];
         for (Tile tile : allTiles(board)) {
@@ -70,7 +67,6 @@ public class HazardManager {
                 }
             }
         }
-        // 2. Apply the changes.
         for (Tile tile : catching) {
             board.replaceTile(tile.getRow(), tile.getCol(), new Fire(tile.getRow(), tile.getCol()));
             Survivor survivor = board.getSurvivorAt(tile.getRow(), tile.getCol());
@@ -84,16 +80,16 @@ public class HazardManager {
         }
     }
 
-    /** Step 3: call onWorldTick on every tile. Only Fire reacts (it burns out). */
+    /** Only Fire reacts to onWorldTick: it burns out. */
     public void burnOutFires(GameBoard board) {
         for (Tile tile : allTiles(board)) {
-            tile.onWorldTick(board); // most tiles do nothing
+            tile.onWorldTick(board);
         }
     }
 
     /**
      * Chooses the random floor tiles the next aftershock will collapse. Called at
-     * the warning, so the game can show the player which tiles are about to fall.
+     * the warning, so the player can see which tiles are about to fall.
      */
     public void planCollapses(GameBoard board) {
         List<Tile> candidates = new ArrayList<>();
@@ -112,41 +108,22 @@ public class HazardManager {
         }
     }
 
+
     /**
-     * Training: like planCollapses, but only floor within `radius` steps of (row, col),
-     * so the player sees the orange tiles and learns to step off them.
+     * Training's aftershock drill: exactly these tiles will fall ({row, col} each),
+     * even the one the rescuer stands on, so they have to step off. Tiles that
+     * can't collapse, or have a survivor on them, are left out.
      */
-    public void planCollapsesNear(GameBoard board, int row, int col, int radius) {
-        planCollapses(board);
-        List<Tile> near = new ArrayList<>();
-        for (Tile tile : allTiles(board)) {
-            int distance = Math.abs(tile.getRow() - row) + Math.abs(tile.getCol() - col);
-            if (distance <= radius && tile.canCollapse() && !isWithRescuer(board, tile.getRow(), tile.getCol())
-                    && board.getSurvivorAt(tile.getRow(), tile.getCol()) == null
-                    && !isNextToExit(board, tile.getRow(), tile.getCol())
-                    && !isPassage(board, tile.getRow(), tile.getCol())) {
-                near.add(tile);
+    public void planCollapsesAt(GameBoard board, List<int[]> spots) {
+        plannedCollapses.clear();
+        for (int[] spot : spots) {
+            Tile tile = board.getTile(spot[0], spot[1]);
+            if (tile != null && tile.canCollapse() && board.getSurvivorAt(spot[0], spot[1]) == null) {
+                plannedCollapses.add(tile);
             }
         }
-        Collections.shuffle(near, random);
-        plannedCollapses.clear();
-        for (int i = 0; i < RANDOM_COLLAPSES && i < near.size(); i++) {
-            plannedCollapses.add(near.get(i));
-        }
     }
 
-    /** A one-tile-wide doorway or corridor: blocked on both sides (left and right, or above and below). */
-    private boolean isPassage(GameBoard board, int row, int col) {
-        return (isBlocked(board, row, col - 1) && isBlocked(board, row, col + 1))
-                || (isBlocked(board, row - 1, col) && isBlocked(board, row + 1, col));
-    }
-
-    private boolean isBlocked(GameBoard board, int row, int col) {
-        Tile tile = board.getTile(row, col);
-        return tile == null || !tile.isWalkable();
-    }
-
-    /** True if the next aftershock will collapse the tile at (row, col). */
     public boolean willCollapse(GameBoard board, int row, int col) {
         Tile tile = board.getTile(row, col);
         return tile != null && (tile.collapsesInAftershock() || isStillPlanned(board, tile));
@@ -157,18 +134,17 @@ public class HazardManager {
         return plannedCollapses.contains(tile) && board.getTile(tile.getRow(), tile.getCol()) == tile;
     }
 
-    /** Step 5: the aftershock. */
     public void triggerAftershock(GameBoard board, List<GameEvent> events) {
         if (plannedCollapses.isEmpty()) {
             planCollapses(board);
         }
 
-        // 1. Every tile hears about the aftershock. Only CrackedFloor reacts (it becomes Rubble).
+        // Only CrackedFloor reacts: it becomes Rubble.
         for (Tile tile : allTiles(board)) {
             tile.onAftershock(board);
         }
 
-        // 2. The planned floor tiles collapse too, unless a survivor has been put down there.
+        // A survivor may have been put down on a planned tile since the warning.
         for (Tile tile : plannedCollapses) {
             int row = tile.getRow();
             int col = tile.getCol();
@@ -178,8 +154,7 @@ public class HazardManager {
         }
         plannedCollapses.clear();
 
-        // 3. Anyone standing on a tile that just collapsed is pushed to a free neighbour;
-        //    the rescuer's role goes down (decision 0035). Anywhere else is safe (decision 0027).
+        // Only people on a tile that just collapsed are affected; anywhere else is safe.
         pushPeopleOffRubble(board, events);
         events.add(new GameEvent(GameEvent.Type.AFTERSHOCK, ""));
     }
@@ -201,19 +176,19 @@ public class HazardManager {
             if (free != null) {
                 rescuer.moveTo(free); // the follower steps onto the old tile; moved off it below
             }
-            // Falling rock downs the role at once (decision 0035): the orange floor warned you.
+            // Falling rock downs the role at once: the orange floor gave a warning.
             rescuer.takeDamage(Rescuer.MAX_HEALTH);
             events.add(new GameEvent(GameEvent.Type.RESCUER_DOWNED,
                     "Falling rock! The " + rescuer.getName() + " is down"));
         }
-        // The one following you: they were standing on the floor too.
+        // The follower may be on collapsed floor too.
         Survivor follower = rescuer.getFollower();
         if (follower != null && !board.getTile(follower.getRow(), follower.getCol()).isWalkable()) {
             Tile free = findFreeNeighbour(board, follower.getRow(), follower.getCol());
             if (free != null) {
                 follower.moveTo(free.getRow(), free.getCol());
             } else {
-                follower.moveTo(rescuer.getRow(), rescuer.getCol()); // nowhere else: they stay at your side
+                follower.moveTo(rescuer.getRow(), rescuer.getCol()); // nowhere else to go: stay with the rescuer
             }
         }
         for (Survivor survivor : board.getSurvivors()) {
@@ -253,7 +228,7 @@ public class HazardManager {
         return false;
     }
 
-    /** The rescuer on the map, or the survivor following them, stands at (row, col). */
+    /** True if the rescuer on the map, or the survivor following them, is at (row, col). */
     private boolean isWithRescuer(GameBoard board, int row, int col) {
         if (board.getRescuerAt(row, col) != null) {
             return true;

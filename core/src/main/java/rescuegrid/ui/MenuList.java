@@ -45,14 +45,14 @@ public class MenuList extends Table {
         this.selected = 0;
     }
 
-    /** Adds an option at the bottom of the list. Returns its label, so its text can change. */
+    /** Returns the option's label, so its text can change later. */
     public Label addOption(String text, Runnable action) {
         return addSetting(text, action, null);
     }
 
     /**
-     * Adds a setting: Left/Right call adjust with -1 or +1 (e.g. volume down or up),
-     * and Enter or a click runs action. Returns its label, so its text can show the value.
+     * Left/Right call adjust with -1 or +1; Enter or a click runs action.
+     * Returns the label, so its text can show the value.
      */
     public Label addSetting(String text, Runnable action, IntConsumer adjust) {
         int index = labels.size();
@@ -97,7 +97,6 @@ public class MenuList extends Table {
         return label;
     }
 
-    /** Removes every option (used when the result screen rebuilds its menu). */
     public void clearOptions() {
         clearChildren();
         labels.clear();
@@ -107,12 +106,12 @@ public class MenuList extends Table {
         selected = 0;
     }
 
-    /** What Esc does, e.g. go back to the main menu. */
+    /** Runs on Esc. */
     public void setBackAction(Runnable backAction) {
         this.backAction = backAction;
     }
 
-    /** Selects the first option again (called whenever the screen is shown). */
+    /** Selects the first option again. */
     public void reset() {
         select(0);
     }
@@ -133,7 +132,7 @@ public class MenuList extends Table {
         actions.get(index).run();
     }
 
-    /** The keyboard controls for this menu; BaseScreen plugs this into libGDX's input. */
+    /** Keyboard controls; BaseScreen puts this ahead of the stage in the input chain. */
     public InputProcessor keyboard() {
         return new InputAdapter() {
             @Override

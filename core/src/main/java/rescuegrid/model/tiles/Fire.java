@@ -42,7 +42,6 @@ public class Fire extends Tile {
         return true;
     }
 
-    /** One more tick of burning; burn out when old enough. */
     @Override
     public void onWorldTick(GameBoard board) {
         age++;
@@ -61,17 +60,13 @@ public class Fire extends Tile {
         return "fire";
     }
 
-    /**
-     * Fire flickers: every FLICKER_MILLIS the next of the sheet's 4 frames.
-     * Neighbouring fires start on different frames, so it doesn't look like one blink.
-     */
+    /** Neighbouring fires start on different frames, so they don't blink together. */
     @Override
     protected int getImageFrame() {
         long frame = System.currentTimeMillis() / FLICKER_MILLIS;
         return (int) ((frame + row + col * 2) % FRAMES);
     }
 
-    /** Dark scorched base with three flames whose heights change each frame. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         super.drawFallback(painter, x, y, size);

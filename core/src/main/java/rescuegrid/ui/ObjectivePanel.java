@@ -5,9 +5,8 @@ import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 
 /**
- * One slim line in the top-left corner of the map: what to do right now
- * ("> Take them to the EXIT"). The full checklist lives in the side panel,
- * so this card covers as little of the map as possible.
+ * One slim line on the map saying what to do right now ("> Take them to the EXIT").
+ * The full checklist is in the side panel, so this covers as little map as possible.
  */
 class ObjectivePanel extends Table {
 

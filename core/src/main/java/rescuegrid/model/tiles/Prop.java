@@ -8,14 +8,12 @@ import rescuegrid.assets.AssetManager;
 import rescuegrid.graphics.Painter;
 
 /**
- * Furniture: a sofa, desk, hospital bed and so on (decision 0016). It blocks
- * walking like a wall, but it is low, so sight and the dog's scent pass over it.
- * It doesn't burn or collapse. Each Kind is one frame of props.png and has its
- * own letter in the level files.
+ * Furniture. It blocks walking, but sight and the dog's scent pass over it.
+ * Each Kind is one frame of props.png and a letter in level files.
  */
 public class Prop extends Tile {
 
-    /** What the furniture is: its letter in level files, in the same order as props.png. */
+    /** In the same order as props.png. */
     public enum Kind {
         SOFA('o', "Sofa"), TABLE('t', "Table"), BOOKSHELF('h', "Bookshelf"), PLANT('p', "Plant"), BED('b', "Bed"),
         DESK('k', "Desk"), FILING_CABINET('f', "Filing cabinet"), WATER_COOLER('v', "Water cooler"),
@@ -35,8 +33,8 @@ public class Prop extends Tile {
         }
 
         /**
-         * Tall furniture stands 1.5 tiles high (props_tall.png) so it reads as
-         * furniture, not as a door or a wall. Its frame there, or -1 if it's low.
+         * Tall furniture is 1.5 tiles high (props_tall.png) so it doesn't read as a
+         * door or wall. Its frame there, or -1 if it's low.
          */
         int getTallFrame() {
             switch (this) {
@@ -75,7 +73,7 @@ public class Prop extends Tile {
     private static final int TALL_KINDS = 4; // props_tall.png: 4 intact, then the same 4 damaged
 
     private final Kind kind;
-    private final Floor ground; // the floor the furniture stands on
+    private final Floor ground;
 
     public Prop(int row, int col, Kind kind) {
         super(row, col);
@@ -83,10 +81,7 @@ public class Prop extends Tile {
         this.ground = new Floor(row, col);
     }
 
-    /**
-     * The floor first, then the furniture on it. The furniture sprite is see-through
-     * round its edges, so without the floor those edges showed as a black box.
-     */
+    /** The sprite is transparent round its edges, so the floor is drawn under it first. */
     @Override
     public void draw(Painter painter, float x, float y, float size, AssetManager assets) {
         ground.draw(painter, x, y, size, assets);
@@ -113,13 +108,12 @@ public class Prop extends Tile {
         return false;
     }
 
-    /** Walking into it says what it is, so it's clear the furniture is solid. */
+    /** Bumping into it names it, so it's clear the furniture is solid. */
     @Override
     public String getBumpName() {
         return kind.getDisplayName();
     }
 
-    /** Low furniture: you can see (and the dog can smell) over it. */
     @Override
     public boolean isSeeThrough() {
         return true;
@@ -140,10 +134,7 @@ public class Prop extends Tile {
         return "props";
     }
 
-    /**
-     * props.png has every kind intact, then every kind damaged by the earthquake.
-     * About a third of the furniture is damaged, always the same pieces.
-     */
+    /** props.png has every kind intact, then every kind damaged. */
     @Override
     protected int getImageFrame() {
         return kind.ordinal() + (isDamaged() ? Kind.values().length : 0);
@@ -154,7 +145,6 @@ public class Prop extends Tile {
         return pickVariant(2, 1) == 1;
     }
 
-    /** Without sprites: a wooden box on the floor. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         painter.fillRect(FLOOR, x, y, size, size);

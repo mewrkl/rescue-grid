@@ -5,10 +5,7 @@ import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.utils.Align;
 
-/**
- * A short message near the bottom of the map that fades away after a few
- * seconds. The fade uses Scene2D actions: delay, then fadeOut.
- */
+/** A short message near the bottom of the map that fades away after a few seconds. */
 class Toast extends Label {
 
     private static final float SHOW_SECONDS = 3f;
@@ -25,7 +22,7 @@ class Toast extends Label {
         showFor(message, Color.WHITE, SHOW_SECONDS);
     }
 
-    /** Something bad happened (a survivor was lost): red, and it stays a little longer. */
+    /** For bad news such as a lost survivor: red, and it stays longer. */
     void alert(String message) {
         showFor(message, UiStyle.ERROR, ALERT_SECONDS);
     }

@@ -9,14 +9,9 @@ import rescuegrid.logic.InvalidMoveException;
 import rescuegrid.model.rescuers.Rescuer;
 
 /**
- * A person trapped in the building. Hidden in the fog at first, loses condition
- * every world tick, and is lost at 0. Condition only changes through
- * tickCondition() and treat().
- *
- * Each injury type (triage colour) is a subclass that reacts in its own way when
- * a rescuer reaches them: a MinorSurvivor walks behind you, a SeriousSurvivor is
- * carried, and a CriticalSurvivor must be stabilised and fetched by backup.
- * Any survivor can also be trapped under debris until the Engineer frees them.
+ * A person trapped in the building who loses condition every world tick and is
+ * lost at 0. Each triage colour is a subclass that reacts differently when reached:
+ * Minor follows, Serious is carried, Critical must be stabilised and fetched by backup.
  */
 public abstract class Survivor implements Drawable {
 
@@ -37,7 +32,7 @@ public abstract class Survivor implements Drawable {
 
     private int row;
     private int col;
-    private int prevRow;           // the tile before the last move (for sliding while following)
+    private int prevRow;           // tile before the last move, for drawing the slide
     private int prevCol;
     private final int maxCondition;
     private int condition;
@@ -68,16 +63,14 @@ public abstract class Survivor implements Drawable {
     /** "Minor", "Serious" or "Critical". */
     public abstract String getInjuryName();
 
-    /** The triage tag colour: green, yellow or red. */
     public abstract Color getTagColor();
 
-    /** How many condition points this survivor loses every world tick. */
     public abstract int getConditionLossPerTick();
 
-    /** What to do for this survivor (shown in the objective panel), or null if nothing is needed. */
+    /** Shown in the objective panel; null if nothing is needed. */
     protected abstract String whatTheyNeed();
 
-    /** The next thing the player should do for this survivor, or null if nothing is needed. */
+    /** The next thing the player should do, or null if nothing is needed. */
     public String getNeed() {
         if (trapped) {
             return "Trapped! Engineer (2): face them, press E";
@@ -85,10 +78,9 @@ public abstract class Survivor implements Drawable {
         return whatTheyNeed();
     }
 
-    /** What this survivor does when a rescuer reaches them (follow, be carried, or refuse). */
+    /** Follow, be carried, or refuse. */
     protected abstract void goWith(Rescuer rescuer) throws InvalidMoveException;
 
-    /** A rescuer walked into this survivor. Trapped survivors can't go anywhere yet. */
     public void reachedBy(Rescuer rescuer) throws InvalidMoveException {
         if (trapped) {
             throw new InvalidMoveException("Trapped under debris: the Engineer can lift it (E)");
@@ -96,38 +88,36 @@ public abstract class Survivor implements Drawable {
         goWith(rescuer);
     }
 
-    /** The Medic treats this survivor. Returns a message for the HUD. */
+    /** Returns a message for the HUD. */
     public String treat(int amount) {
         condition = Math.min(maxCondition, condition + amount);
         return getInjuryName() + " survivor treated";
     }
 
-    /** True for a survivor who can't be moved and needs backup called (only CriticalSurvivor). */
+    /** Only CriticalSurvivor returns true: it can't be moved and needs backup. */
     public boolean needsBackup() {
         return false;
     }
 
-    /** True while a stretcher team is on its way (only a CriticalSurvivor ever has one). */
+    /** True while a stretcher team is on its way. */
     public boolean isBackupComing() {
         return false;
     }
 
-    /** The stretcher team has reached them and lifted them onto the stretcher: rescued. */
     public void backupArrived() {
         markRescued();
     }
 
-    /** True if pressing Q next to them would call backup now (only a ready CriticalSurvivor). */
+    /** True if pressing Q next to them would call backup now. */
     public boolean canCallBackup() {
         return false;
     }
 
-    /** Someone radioed for backup to carry this survivor out. Only critical survivors need it. */
     public void callBackup() throws InvalidMoveException {
         throw new InvalidMoveException("Only critical (red) survivors need backup");
     }
 
-    /** Called every frame. Survivors do nothing by default. */
+    /** Called every frame; condition changes happen in tickCondition() instead. */
     public void update(double seconds) {
         // nothing by default
     }
@@ -144,7 +134,6 @@ public abstract class Survivor implements Drawable {
         }
     }
 
-    /** The Engineer lifts the debris off a trapped survivor. */
     public void freeFromDebris() throws InvalidMoveException {
         if (!trapped) {
             throw new InvalidMoveException("Nothing is pinning them down");
@@ -169,7 +158,6 @@ public abstract class Survivor implements Drawable {
         following = true;
     }
 
-    /** The rescuer put this survivor down (or let go of them) at (row, col). */
     public void markDropped(int row, int col) {
         carried = false;
         following = false;
@@ -178,7 +166,6 @@ public abstract class Survivor implements Drawable {
         prevCol = col;
     }
 
-    /** Changes position: following or carried by a rescuer, or pushed by a collapse. */
     public void moveTo(int row, int col) {
         this.prevRow = this.row;
         this.prevCol = this.col;
@@ -197,10 +184,7 @@ public abstract class Survivor implements Drawable {
         lost = true;
     }
 
-    /**
-     * Training only: puts a survivor who ran out of time back where they were
-     * hidden, at full condition and not yet found, so the timed part can be retried.
-     */
+    /** Training only: hides the survivor again at full condition so the timed part can be retried. */
     public void resetForRetry(int row, int col) {
         carried = false;
         following = false;
@@ -219,7 +203,7 @@ public abstract class Survivor implements Drawable {
         return col;
     }
 
-    /** Where to draw a following survivor part-way through a step (0 = start, 1 = done). */
+    /** progress runs from 0 (start of the step) to 1 (done). */
     public double getDrawRow(double progress) {
         return prevRow + (row - prevRow) * progress;
     }
@@ -232,7 +216,7 @@ public abstract class Survivor implements Drawable {
         return condition;
     }
 
-    /** World ticks until they are lost if nobody treats them (0 once rescued or lost). */
+    /** World ticks until lost if untreated; 0 once rescued or lost. */
     public int getTicksLeft() {
         if (rescued || lost) {
             return 0;
@@ -269,16 +253,11 @@ public abstract class Survivor implements Drawable {
         return lost;
     }
 
-    /** Still lying in the building: not carried, not following, not rescued or lost. */
     public boolean isWaiting() {
         return !carried && !following && !rescued && !lost;
     }
 
-    /**
-     * Draws the survivor in a square (the HUD and How to Play): their sprite as
-     * on the map, centred, or a simple figure with a triage tag. Then the debris
-     * if trapped, the extras and the condition bar.
-     */
+    /** Draws in a square for the HUD and How to Play; the map uses drawOnMap(). */
     @Override
     public void draw(Painter painter, float x, float y, float size, AssetManager assets) {
         TextureRegion image = getMapFrame(assets, false); // facing us, as on the map
@@ -292,18 +271,12 @@ public abstract class Survivor implements Drawable {
         drawOverlays(painter, x, y, size, true);
     }
 
-    /**
-     * Draws the survivor on the map at their tile (x, y), 1.5 tiles tall like the
-     * rescuers. moving is true while they walk behind the rescuer.
-     */
+    /** Draws 1.5 tiles tall like the rescuers; moving is true while following. */
     public void drawOnMap(Painter painter, float x, float y, float size, AssetManager assets, boolean moving) {
         drawOnMap(painter, x, y, size, assets, moving, true);
     }
 
-    /**
-     * As above; showBubble false leaves out the "!" bubble, for when the map
-     * already marks this survivor another way (one marker each, decision 0022).
-     */
+    /** showBubble is false when the map already marks this survivor another way. */
     public void drawOnMap(Painter painter, float x, float y, float size, AssetManager assets, boolean moving,
                           boolean showBubble) {
         TextureRegion image = getMapFrame(assets, moving);
@@ -313,17 +286,13 @@ public abstract class Survivor implements Drawable {
         }
         float height = size * AssetManager.CHARACTER_PIXELS / AssetManager.TILE_PIXELS;
         painter.image(image, x, y + size - height, size, height);
-        drawOverlays(painter, x, y, size, false); // on the map, the seconds under them replace the bar
+        drawOverlays(painter, x, y, size, false); // on the map a timer under them replaces the bar
         if (showBubble && isWaiting() && !isBackupComing()) { // once backup is coming, the flare shows instead
             drawHelpBubble(painter, x, y, size, assets);
         }
     }
 
-    /**
-     * Someone found but not yet helped shows a bouncing "!" bubble by their head,
-     * so they read as a person who needs help (decision 0017). 3/4 of a tile: the
-     * 16 px bubble at a whole 3x, so its pixels stay square.
-     */
+    /** 3/4 of a tile draws the 16 px bubble at exactly 3x, so its pixels stay square. */
     private void drawHelpBubble(Painter painter, float x, float y, float size, AssetManager assets) {
         int frame = (int) ((System.currentTimeMillis() / BUBBLE_FRAME_MILLIS) % 2);
         TextureRegion bubble = assets.getFrame("emote", 0, frame, AssetManager.TILE_PIXELS, AssetManager.TILE_PIXELS);
@@ -333,16 +302,13 @@ public abstract class Survivor implements Drawable {
         }
     }
 
-    /**
-     * Which frame to draw on the map. By default the two frames of a small idle
-     * movement (rocking, breathing) take turns; MinorSurvivor walks and waves.
-     */
+    /** By default two idle frames alternate; MinorSurvivor overrides this to walk and wave. */
     protected TextureRegion getMapFrame(AssetManager assets, boolean moving) {
         int frame = (int) ((System.currentTimeMillis() / IDLE_FRAME_MILLIS + row + col) % 2);
         return assets.getFrame(getImageKey(), 0, frame, AssetManager.TILE_PIXELS, AssetManager.CHARACTER_PIXELS);
     }
 
-    /** The way they last moved (they face it while following); DOWN if they haven't. */
+    /** The way they last moved, or DOWN if they haven't. */
     protected Direction getMoveDirection() {
         for (Direction direction : Direction.values()) {
             if (direction.getRowChange() == row - prevRow && direction.getColChange() == col - prevCol) {
@@ -352,7 +318,7 @@ public abstract class Survivor implements Drawable {
         return Direction.DOWN;
     }
 
-    /** Steps taken so far (the walk alternates feet). */
+    /** The walk animation alternates feet with this. */
     protected int getStepCount() {
         return stepCount;
     }
@@ -368,12 +334,11 @@ public abstract class Survivor implements Drawable {
         }
     }
 
-    /** The sprite to use if one exists: survivor_minor, survivor_serious or survivor_critical. */
     public String getImageKey() {
         return "survivor_" + getInjuryName().toLowerCase();
     }
 
-    /** A person waving for help, with a shirt in their triage colour. CriticalSurvivor lies down instead. */
+    /** Fallback when there is no sprite: a person waving, shirt in the triage colour. */
     protected void drawFigure(Painter painter, float x, float y, float size) {
         float head = size / 4;
         float cx = x + size / 2;
@@ -386,19 +351,17 @@ public abstract class Survivor implements Drawable {
         painter.outlineOval(OUTLINE, cx - head / 2, y + size / 6, head, head, 1);
     }
 
-    /** Subclasses draw extra badges here (the critical survivor's backup countdown). */
+    /** Hook for subclass badges, such as the critical survivor's backup countdown. */
     protected void drawExtras(Painter painter, float x, float y, float size) {
         // nothing by default
     }
 
-    /** A small triage tag in the top-left corner, in the survivor's colour. */
     private void drawTag(Painter painter, float x, float y, float size) {
         float tag = size / 5;
         painter.fillRect(getTagColor(), x + 3, y + 3, tag, tag);
         painter.outlineRect(OUTLINE, x + 3, y + 3, tag, tag, 1);
     }
 
-    /** Broken blocks over the survivor's legs. */
     private void drawDebris(Painter painter, float x, float y, float size) {
         float block = size / 4;
         float top = y + size * 3 / 5;
@@ -409,7 +372,6 @@ public abstract class Survivor implements Drawable {
         painter.outlineRect(OUTLINE, x + size / 2, top + block / 6, block * 1.5f, block * 0.9f, 1);
     }
 
-    /** Green when healthy, yellow when low, red when nearly gone. */
     private void drawConditionBar(Painter painter, float x, float y, float size) {
         float barWidth = size * 3 / 4;
         float barX = x + (size - barWidth) / 2;

@@ -16,8 +16,8 @@ import rescuegrid.model.survivors.CriticalSurvivor;
 import rescuegrid.model.tiles.CrackedFloor;
 
 /**
- * Bugs found by a bug hunt after the Medic bug (2026-11-16): rules that forgot
- * about the survivor following you, the stretcher team, or a level already lost.
+ * Rules that must not forget the survivor following you, the stretcher team,
+ * or a level that is already lost.
  */
 class HazardRulesTest {
 
@@ -25,7 +25,7 @@ class HazardRulesTest {
         return new LevelLoader().parse(rows);
     }
 
-    /** Decisions 0027 and 0035: stepping off the orange tiles keeps you safe; staying on them downs the role. */
+    /** Stepping off the orange tiles keeps you safe; staying on them downs the role. */
     @Test
     void anAftershockOnlyDownsWhoeverStandsOnATileThatFalls() {
         GameBoard board = parse("#######", "#XP...#", "#..C..#", "#######");
@@ -50,7 +50,7 @@ class HazardRulesTest {
         Survivor green = board.getSurvivorAt(1, 3);
         green.reachedBy(rescuer);
         rescuer.moveTo(1, 3);
-        rescuer.moveTo(1, 4); // the follower is now right above the fire
+        rescuer.moveTo(1, 4); // the follower is right above the fire
         new HazardManager(1L, 1.0).spreadFire(board, new ArrayList<>());
         assertFalse(board.getTile(green.getRow(), green.getCol()).isBurning(), "no fire under them");
         assertTrue(green.isFollowing());
@@ -103,7 +103,7 @@ class HazardRulesTest {
         LevelData level = LevelData.forLevel(1);
         TurnManager turns = new TurnManager(board, new HazardManager(1L, 0.0), level);
         for (double t = 0; t < CriticalSurvivor.BACKUP_SECONDS + 1; t += 0.05) {
-            turns.update(0.05); // the stretcher team walks in (logic.StretcherTeam)
+            turns.update(0.05); // the stretcher team walks in
         }
         assertFalse(red.isLost());
         assertTrue(red.isRescued(), "the stretcher team got them out");

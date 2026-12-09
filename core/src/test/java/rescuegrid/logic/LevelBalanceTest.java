@@ -20,12 +20,11 @@ import rescuegrid.model.survivors.CriticalSurvivor;
 import rescuegrid.model.tiles.Prop;
 
 /**
- * Checks every level is fair for EVERY possible pick of random survivor spots.
- * For each pick it plans the simplest route a player could take (nearest trips
- * first) and checks the target is rescued before each survivor runs out of time.
- * Every way the level's random survivor types can land on the spots is tried.
- * To be safe it assumes every cracked floor has already collapsed into rubble,
- * and fire never burns out.
+ * Checks every level is fair for every possible pick of random survivor spots
+ * and types. For each pick it plans the simplest route a player could take
+ * (nearest trips first) and checks the target is rescued before each survivor
+ * runs out of time. To be safe it assumes every cracked floor has already
+ * collapsed into rubble, and fire never burns out.
  */
 class LevelBalanceTest {
 
@@ -79,21 +78,21 @@ class LevelBalanceTest {
     }
 
     /**
-     * Training's timed part starts next to the critical survivor: change to the Dog
-     * Handler, walk down the hall to the hidden survivor's room (the rubble on the
-     * way costs a change to the Engineer and the clearing), wait out the aftershock,
-     * and carry them to the exit. A wasted sniff and its cooldown are allowed for.
+     * Training's timed part starts just off the aftershock drill: change to the Dog
+     * Handler, walk to the hidden survivor's room (the rubble on the way costs a
+     * change to the Engineer and the clearing), and carry them to the exit through
+     * the way-out door. A wasted sniff and its cooldown are allowed for.
      */
     @Test
     void theTrainingTimedPartFitsInTime() {
         LevelData level = LevelData.forLevel(LevelData.TUTORIAL);
         String[] rows = new LevelLoader().readLines(level.getFileName());
         int[] hidden = find(rows, 'S');
-        double there = walkingSeconds(rows, new int[] {4, 27})[hidden[0]][hidden[1]];
+        double there = walkingSeconds(rows, new int[] {7, 12})[hidden[0]][hidden[1]]; // just off the drill
         double back = walkingSeconds(rows, find(rows, 'X'))[hidden[0]][hidden[1]]
                 / Rescuer.STEP_DELAY * Rescuer.CARRY_STEP_DELAY;
         double wastedSniff = 8.0; // the Dog Handler's cooldown
-        double total = RescueTeam.GEAR_CHANGE_SECONDS + wastedSniff + there + TurnManager.WARNING_SECONDS + back;
+        double total = RescueTeam.GEAR_CHANGE_SECONDS + wastedSniff + there + back;
         double life = level.getSurvivorCondition() * TurnManager.TICK_SECONDS; // serious: 2 points a tick
         System.out.println("Training timed part: " + Math.round(total) + " s of " + Math.round(life) + " s");
         assertTrue(total <= SAFETY * life, "the timed part needs " + Math.round(total) + " s of " + life);

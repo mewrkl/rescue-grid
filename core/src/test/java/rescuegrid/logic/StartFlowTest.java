@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * The main menu's start flow (decision 0024): PLAY asks about the training
- * only until it is finished or skipped, and CONTINUE appears once there is
- * progress and goes to the furthest open level.
+ * The main menu's start flow: PLAY asks about the training only until it is
+ * finished or skipped, and CONTINUE appears once there is progress and goes
+ * to the furthest open level.
  */
 class StartFlowTest {
 

@@ -43,7 +43,7 @@ class SurvivorPip implements Drawable {
             painter.dashedRect(OPTIONAL_BOX, x + 2, y + 2, size - 4, size - 4, 1, 4);
         }
         if (state == State.LOST) {
-            // A red box with a cross: clearly "lost", not just empty. Pulses while flashing.
+            // A red box with a cross so it reads as lost, not just empty.
             float alpha = 0.25f;
             if (flashing) {
                 alpha += 0.45f * (float) (0.5 + 0.5 * Math.sin(System.nanoTime() / 1e9 * 4 * Math.PI));

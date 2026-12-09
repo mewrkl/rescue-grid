@@ -39,13 +39,13 @@ import rescuegrid.model.tiles.Wall;
  */
 public class LevelLoader {
 
-    /** Loads the map file named in the level's settings; random picks which '?' spots get a survivor. */
+    /** random picks which '?' spots get a survivor. */
     public GameBoard load(LevelData level, Random random) {
         return parse(readLines(level.getFileName()), level.getSurvivorCondition(),
                 level.getRandomSurvivorTypes(), random);
     }
 
-    /** Same, but always the same survivor spots (from the level's seed). Used by the tests. */
+    /** Always the same survivor spots, from the level's seed. Used by the tests. */
     public GameBoard load(LevelData level) {
         return load(level, new Random(level.getSeed()));
     }
@@ -73,7 +73,7 @@ public class LevelLoader {
         return lines.toArray(new String[0]);
     }
 
-    /** Builds a board with default survivor time and only the fixed survivors. Used by tests. */
+    /** Default survivor time and only the fixed survivors. Used by tests. */
     public GameBoard parse(String[] rows) {
         return parse(rows, Survivor.DEFAULT_CONDITION, "", new Random(0));
     }
@@ -102,7 +102,6 @@ public class LevelLoader {
         return board;
     }
 
-    /** Chooses which '?' spots get a survivor: shuffle all the spots, then take as many as needed. */
     private List<int[]> pickSurvivorSpots(String[] rows, int needed, Random random) {
         List<int[]> spots = new ArrayList<>();
         for (int row = 0; row < rows.length; row++) {
@@ -120,7 +119,6 @@ public class LevelLoader {
         return spots.subList(0, needed);
     }
 
-    /** Creates the right Tile object for one character. */
     private void placeTile(GameBoard board, char symbol, int row, int col, int survivorCondition) {
         switch (symbol) {
             case '#':
@@ -149,9 +147,10 @@ public class LevelLoader {
                 board.replaceTile(row, col, new Floor(row, col));
                 board.addSurvivor(createSurvivor(symbol == 'S' ? 's' : symbol, row, col, survivorCondition));
                 break;
-            case '1': // training doors: the Tutorial opens gate 1, 2 or 3 at the right step
+            case '1': // training gates, opened by the Tutorial
             case '2':
             case '3':
+            case '4':
                 board.replaceTile(row, col, new Barrier(row, col, symbol - '0'));
                 break;
             case 'Z': // a fire extinguisher hanging on a wall (put it on a wall with floor below)
@@ -190,7 +189,6 @@ public class LevelLoader {
         throw new IllegalArgumentException("Unknown symbol '" + symbol + "' at row " + row + ", col " + col);
     }
 
-    /** Creates the right Survivor subclass for a type letter: 'm' minor, 's' serious, '!' critical. */
     private Survivor createSurvivor(char type, int row, int col, int survivorCondition) {
         switch (type) {
             case 'm':
@@ -204,10 +202,7 @@ public class LevelLoader {
         }
     }
 
-    /**
-     * Adds the three roles at the start in a fixed order (Medic, Engineer, Dog Handler)
-     * so keys 1/2/3 always match. The Medic starts on the map.
-     */
+    /** Fixed order so keys 1/2/3 always match; the Medic starts on the map. */
     private void addRescuers(GameBoard board, String[] rows) {
         int[] start = findSymbol(rows, 'P');
         board.addRescuer(new Medic(start[0], start[1]));
@@ -248,7 +243,6 @@ public class LevelLoader {
         }
     }
 
-    /** How many times the symbol appears in the whole map. */
     private int countSymbol(String[] rows, char symbol) {
         int count = 0;
         for (String row : rows) {
@@ -261,7 +255,7 @@ public class LevelLoader {
         return count;
     }
 
-    /** Returns {row, col} of the first place the symbol appears. */
+    /** {row, col} of the first place the symbol appears. */
     private int[] findSymbol(String[] rows, char symbol) {
         for (int row = 0; row < rows.length; row++) {
             int col = rows[row].indexOf(symbol);

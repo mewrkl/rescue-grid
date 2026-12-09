@@ -18,10 +18,7 @@ public class MovementCalculator {
 
     public static final int SIGHT_RANGE = 4; // walking steps
 
-    /**
-     * Is a single step in this direction allowed right now? A survivor waiting
-     * there is in the way, like a person would be: walking into them helps them.
-     */
+    /** A waiting survivor blocks the step: walking into them helps them instead. */
     public boolean canStep(GameBoard board, Rescuer rescuer, Direction direction) {
         int row = rescuer.getRow() + direction.getRowChange();
         int col = rescuer.getCol() + direction.getColChange();
@@ -91,7 +88,7 @@ public class MovementCalculator {
         if (!board.inBounds(row, col) || stepsLeft <= best[row][col]) {
             return; // off the map, or already reached with at least as many steps
         }
-        best[row][col] = stepsLeft; // this tile is reached
+        best[row][col] = stepsLeft;
 
         Tile tile = board.getTile(row, col);
         boolean canContinue = byScent ? tile.letsScentThrough() : tile.isSeeThrough();
@@ -100,11 +97,10 @@ public class MovementCalculator {
         }
         for (Direction direction : Direction.values()) {
             explore(board, row + direction.getRowChange(), col + direction.getColChange(),
-                    stepsLeft - 1, best, byScent); // the recursive call
+                    stepsLeft - 1, best, byScent);
         }
     }
 
-    /** A best[][] array the size of the board, filled with -1 ("not reached"). */
     private int[][] newBestArray(GameBoard board) {
         int[][] best = new int[board.getRows()][board.getCols()];
         for (int[] row : best) {

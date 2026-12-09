@@ -48,59 +48,73 @@ class TutorialTest {
     void theTrainingCanBeFinishedStepByStep() throws InvalidMoveException {
         playToTheTimedPart();
 
-        // 8: the hidden survivor is behind rubble: only the dog can find them
+        // 11: the timed part: sniff from the marked spot; the clock starts once its card is read
+        assertFalse(tutorial.isClockRunning(), "not before its card has been read (0043)");
+        assertEquals(5, tutorial.getChapterNumber());
+        assertEquals(java.util.List.of("TIMED RESCUE: SOMEONE IS BURIED"), drainLessons());
+        tutorial.update(board, turns);
         assertTrue(tutorial.isClockRunning());
-        java.util.List<String> hallCards = drainLessons();
-        assertEquals(java.util.List.of("TIMERS AND FIRE"), hallCards, "one card for both (decision 0030)");
-        assertEquals(4, tutorial.getChapterNumber());
-        assertArrayEquals(new int[] {6, 26}, tutorial.takeDoorToShow(), "the hall door nearest you is shown");
+        assertArrayEquals(new int[] {9, 8}, tutorial.getMarker(board), "the spot in front of the rubble");
+        assertEquals("SNIFF HERE", tutorial.getMarkerLabel());
         assertTrue(tutorial.canUseAbility("Scent"));
         assertFalse(tutorial.canUseAbility("Clear Rubble"), "no digging at random: the dog finds them first");
         switchTo(2);
         Rescuer dogHandler = board.getActiveRescuer();
         dogHandler.tick(dogHandler.getCooldownSeconds()); // the practice sniff (no time passes in this test)
-        dogHandler.moveTo(6, 26);
-        tutorial.update(board, turns); // through the door: nothing marked while you search
-        assertNull(tutorial.getMarker(board));
-        dogHandler.moveTo(7, 26);
-        String found = dogHandler.specialAction(board); // the first sniff from the hall door finds them
+        dogHandler.moveTo(9, 8);
+        String found = dogHandler.specialAction(board); // from the marked spot the dog always reaches them
         assertTrue(found.contains("found"), found);
         tutorial.onAbility(dogHandler.getSpecialName());
-        expectStep(9);
+        expectStep(12);
         assertTrue(tutorial.getPrompt().startsWith("The dog found them"), tutorial.getPrompt());
         assertTrue(drainLessons().isEmpty(), "no card: the bottom line says it");
 
-        // 9: the Engineer clears the rubble in front of their room
-        assertArrayEquals(new int[] {10, 27}, tutorial.getMarker(board), "the rubble to clear is marked");
+        // 12: the Engineer clears the rubble in front of their room
+        assertArrayEquals(new int[] {10, 8}, tutorial.getMarker(board), "the rubble to clear is marked");
         assertTrue(tutorial.canUseAbility("Clear Rubble"));
         switchTo(1);
         Rescuer engineer = board.getActiveRescuer();
         engineer.tick(engineer.getCooldownSeconds());
-        engineer.moveTo(9, 27);
+        engineer.moveTo(9, 8);
         engineer.setFacing(Direction.DOWN);
         engineer.specialAction(board);
-        expectStep(10);
+        expectStep(13);
 
-        // 10: the aftershock, warned about, then it hits; then carry them out
-        assertTrue(turns.isAftershockComing());
-        assertTrue(drainLessons().contains("AFTERSHOCK!"), "a card explains it before it hits");
-        assertTrue(tutorial.getPrompt().startsWith("AFTERSHOCK"), tutorial.getPrompt());
-        assertNull(tutorial.getMarker(board), "first: step off the orange tiles");
-        runFor(TurnManager.WARNING_SECONDS + 0.5);
-        assertFalse(turns.isAftershockComing());
-        expectStep(10); // now carry them out (backup carries the critical one out meanwhile)
-        Survivor hidden = board.getSurvivorAt(11, 28);
-        assertArrayEquals(new int[] {11, 28}, tutorial.getMarker(board));
-        engineer.moveTo(11, 27);
+        // 13: pick them up: that opens the short way up to the EXIT; then carry them out
+        Survivor hidden = board.getSurvivorAt(11, 10);
+        assertArrayEquals(new int[] {11, 10}, tutorial.getMarker(board));
+        assertFalse(board.getTile(6, 10).isWalkable(), "the way out waits until you carry them");
+        engineer.moveTo(11, 9);
         hidden.reachedBy(engineer);
+        tutorial.update(board, turns);
+        assertTrue(board.getTile(6, 10).isWalkable());
+        assertArrayEquals(new int[] {6, 10}, tutorial.takeDoorToShow(), "the camera shows the way out");
+        assertTrue(tutorial.getPrompt().startsWith("Carry them through"), tutorial.getPrompt());
+        engineer.moveTo(6, 10);
+        tutorial.update(board, turns);
         assertNull(tutorial.getMarker(board), "carrying them: the game points at the EXIT instead");
         engineer.moveTo(1, 1);
         engineer.deliverAll();
         runFor(CriticalSurvivor.BACKUP_SECONDS + 1);
-        expectStep(11);
-        assertEquals(11, tutorial.getStepCount(), "17 steps merged into 11 (decision 0023)");
+        expectStep(14);
+        assertEquals(14, tutorial.getStepCount(), "a calm step each for fire, extinguisher and aftershock (0042)");
         assertTrue(turns.evacuate());
         assertTrue(turns.isSuccess());
+    }
+
+    /** Standing still in the drill: the rock downs the role, then training patches them up. */
+    @Test
+    void aRockInTheDrillIsForgiven() throws InvalidMoveException {
+        playToTheDrill();
+        Rescuer medic = board.getActiveRescuer();
+        medic.moveTo(8, 12);
+        tutorial.update(board, turns);
+        drainLessons();
+        runFor(TurnManager.WARNING_SECONDS + 0.5); // never steps off
+        assertEquals(Rescuer.MAX_HEALTH, medic.getHealth(), "patched up");
+        assertEquals(java.util.List.of("HIT BY FALLING ROCK", "TIMED RESCUE: SOMEONE IS BURIED"), drainLessons());
+        assertEquals("DONE! Next time, step off sooner.", tutorial.getDoneText(10), "not 'the rock missed you'");
+        expectStep(11);
     }
 
     /** The Medic's practice: the dummy counts down like a survivor, but never runs out. */
@@ -126,14 +140,17 @@ class TutorialTest {
             assertEquals(survivor.getMaxCondition(), survivor.getCondition());
         }
         assertFalse(turns.isAftershockComing());
-        assertTrue(board.getTile(8, 9).isBurning(), "fire stays put");
-        assertTrue(board.getTile(8, 8).isWalkable(), "and doesn't spread");
+        assertTrue(board.getTile(8, 17).isBurning(), "fire stays put");
+        assertTrue(board.getTile(8, 16).isWalkable(), "and doesn't spread");
     }
 
     @Test
     void runningOutOfTimeRestartsTheTimedPart() throws InvalidMoveException {
         playToTheTimedPart();
-        Survivor hidden = board.getSurvivorAt(11, 28);
+        Survivor hidden = board.getSurvivorAt(11, 10);
+        runFor(80);
+        assertEquals(hidden.getMaxCondition(), hidden.getCondition(), "the clock waits for its card");
+        drainLessons();
         runFor(80); // the serious survivor lasts 25 ticks = 75 s
         assertTrue(hidden.isLost());
 
@@ -142,15 +159,72 @@ class TutorialTest {
         assertFalse(hidden.isRevealed());
         assertEquals(hidden.getMaxCondition(), hidden.getCondition());
         assertEquals(11, hidden.getRow());
-        assertEquals(28, hidden.getCol());
-        assertEquals(4, board.getActiveRescuer().getRow());
-        assertEquals(27, board.getActiveRescuer().getCol());
+        assertEquals(10, hidden.getCol());
+        assertEquals(7, board.getActiveRescuer().getRow(), "back where the timed part started");
+        assertEquals(12, board.getActiveRescuer().getCol());
         assertFalse(turns.isMissionOver(), "training doesn't fail: the timed part starts again");
-        expectStep(8);
+        expectStep(11);
     }
 
-    /** Steps 1 to 7, the calm part, ending as the Medic next to the critical survivor. */
+    /** Steps 1 to 10, the calm part, ending as the Medic just off the drill's rubble. */
     private void playToTheTimedPart() throws InvalidMoveException {
+        playToTheDrill();
+
+        // 10: the aftershock drill: stand on the spot, the floor turns orange, step off
+        assertArrayEquals(new int[] {8, 12}, tutorial.getMarker(board));
+        assertEquals("STAND HERE", tutorial.getMarkerLabel());
+        assertFalse(turns.isAftershockComing());
+        Rescuer medic = board.getActiveRescuer();
+        medic.moveTo(8, 12);
+        tutorial.update(board, turns);
+        assertTrue(turns.isAftershockComing());
+        assertTrue(turns.willCollapse(8, 12), "the floor under you is orange");
+        assertEquals(java.util.List.of("AFTERSHOCK!"), drainLessons());
+        assertNull(tutorial.getMarker(board), "no one SAFE tile: anywhere off the orange floor is safe (0043)");
+        assertTrue(tutorial.getPrompt().contains("anywhere"), tutorial.getPrompt());
+        assertNull(tutorial.getKeyHint());
+        assertFalse(tutorial.isClockRunning());
+        medic.moveTo(7, 12);
+        runFor(TurnManager.WARNING_SECONDS + 0.5);
+        assertFalse(board.getTile(8, 12).isWalkable(), "the rock fell where you stood");
+        assertFalse(medic.isDowned());
+        expectStep(11);
+        assertEquals("DONE! The rock missed you.", tutorial.getDoneText(10));
+    }
+
+    /** Steps 1 to 9: the calm rescues, then the fire is put out. */
+    private void playToTheDrill() throws InvalidMoveException {
+        playToTheHall();
+
+        // 8: through the hall door to the fire card, then the extinguisher is marked
+        assertEquals(4, tutorial.getChapterNumber());
+        assertArrayEquals(new int[] {6, 26}, tutorial.takeDoorToShow());
+        assertTrue(tutorial.getPrompt().startsWith("A door opened"), tutorial.getPrompt());
+        assertFalse(tutorial.canUseExtinguisher());
+        Rescuer medic = board.getActiveRescuer();
+        medic.moveTo(6, 26);
+        assertEquals(java.util.List.of("FIRE BLOCKS THE WAY"), drainLessons(), "the card before the step's text");
+        assertArrayEquals(new int[] {6, 24}, tutorial.getMarker(board));
+        assertEquals("EXTINGUISHER", tutorial.getMarkerLabel());
+        medic.moveTo(7, 24);
+        assertTrue(board.getTile(6, 24).takeExtinguisher()); // what GamePanel does when you walk into it
+        board.getTeam().giveExtinguisher();
+        expectStep(9);
+
+        // 9: put the fire out: [F] at the fire
+        assertTrue(tutorial.canUseExtinguisher());
+        assertEquals("F", tutorial.getKeyHint());
+        assertArrayEquals(new int[] {8, 17}, tutorial.getMarker(board));
+        assertEquals("FIRE", tutorial.getMarkerLabel());
+        medic.moveTo(8, 19);
+        medic.setFacing(Direction.LEFT);
+        assertEquals(2, board.getTeam().getExtinguisher().spray(board, medic).size(), "both fires in the line");
+        expectStep(10);
+        assertEquals("Dodge an aftershock", tutorial.getStepName(10));
+    }
+
+    /** Steps 1 to 7, ending as the Medic next to the critical survivor. */
+    private void playToTheHall() throws InvalidMoveException {
         expectStep(1);
         assertEquals(1, tutorial.getChapterNumber());
         assertFalse(tutorial.canChangeRole());
@@ -162,19 +236,25 @@ class TutorialTest {
         assertFalse(board.getTile(3, 6).isWalkable(), "the first door starts closed");
         assertNull(tutorial.getMarker(board));
 
-        // 1: walk two ways
-        tutorial.onDirection(Direction.UP);
-        expectStep(1);
-        tutorial.onDirection(Direction.RIGHT);
+        // 1: walk eight tiles around the first room
+        int[][] walk = {{2, 2}, {2, 3}, {2, 4}, {3, 4}, {3, 3}, {3, 2}, {3, 1}, {4, 1}};
+        Rescuer walker = board.getActiveRescuer();
+        tutorial.update(board, turns);
+        for (int i = 0; i < walk.length; i++) {
+            expectStep(1);
+            assertTrue(tutorial.getPrompt().endsWith("(" + i + "/8)"), tutorial.getPrompt());
+            walker.moveTo(walk[i][0], walk[i][1]);
+        }
         expectStep(2);
+        assertEquals("DONE! You can walk.", tutorial.getDoneText(1));
 
-        // 2: one card for all three roles, then the Medic (you start as the Medic) treats the dummy
+        // 2: the roles card, then the Medic treats the dummy
         assertEquals("ONE RESCUER, THREE ROLES", takeLessonTitle());
         assertFalse(tutorial.canChangeRole(), "no other roles until the Medic is tested");
         assertTrue(tutorial.canUseAbility("Treat"));
         assertFalse(tutorial.canUseAbility("Clear Rubble"));
         assertArrayEquals(new int[] {4, 4}, tutorial.getMarker(board), "the dummy");
-        assertEquals("DUMMY: E", tutorial.getMarkerLabel());
+        assertEquals("DUMMY", tutorial.getMarkerLabel());
         Rescuer medicPractising = board.getActiveRescuer();
         medicPractising.moveTo(4, 3);
         medicPractising.setFacing(Direction.RIGHT);
@@ -193,6 +273,8 @@ class TutorialTest {
         assertFalse(tutorial.canUseAbility("Treat"));
         assertNull(tutorial.getMarker(board), "first press 2: the rubble is marked once you're the Engineer");
         assertTrue(tutorial.getPrompt().contains("press 2"), tutorial.getPrompt());
+        assertEquals("2", tutorial.getKeyHint(), "a big [2] over your head (decision 0041)");
+        assertTrue(tutorial.isRoleKeyHint());
         assertNull(takeLessonTitle(), "the Engineer's card waits until you are the Engineer");
         switchTo(1);
         assertNull(takeLessonTitle(), "no card per role: the roles card covered it (decision 0030)");
@@ -205,13 +287,14 @@ class TutorialTest {
         tutorial.onAbility(practising.getSpecialName());
         expectStep(4);
 
-        // 4: the Dog Handler really finds someone: the green survivor, through the taped door
+        // 4: the Dog Handler finds the green survivor through the taped door
         assertTrue(tutorial.canUseAbility("Scent"));
         assertFalse(tutorial.canUseAbility("Clear Rubble"));
         switchTo(2);
         assertNull(takeLessonTitle());
         assertArrayEquals(new int[] {3, 5}, tutorial.getMarker(board), "the spot by the taped door");
-        assertEquals("SNIFF HERE: E", tutorial.getMarkerLabel());
+        assertEquals("SNIFF HERE", tutorial.getMarkerLabel());
+        assertEquals("E", tutorial.getKeyHint(), "the key to press there");
         Rescuer sniffing = board.getActiveRescuer();
         String tooFar = sniffing.specialAction(board); // still where the Engineer cleared the rubble
         assertEquals("No scent within 8 steps. Search further in", tooFar);
@@ -230,23 +313,15 @@ class TutorialTest {
         expectStep(5);
         assertFalse(tutorial.canUseAbility("Treat"), "locked until the red survivor");
 
-        // 5: the door opens: the camera is sent there once, and it stays marked until you go through
+        // 5: the dog found them, so their card shows at once
         assertEquals(2, tutorial.getChapterNumber());
         assertTrue(board.getTile(3, 6).isWalkable(), "the first door opens");
-        assertArrayEquals(new int[] {3, 6}, tutorial.takeDoorToShow());
-        assertNull(tutorial.takeDoorToShow(), "the camera shows it only once");
-        assertArrayEquals(new int[] {3, 6}, tutorial.getMarker(board));
-        assertTrue(tutorial.isShowingDoor());
+        assertEquals("GREEN TAG: CAN WALK", takeLessonTitle(), "found: their card, no walking to the door first");
+        assertNull(tutorial.takeDoorToShow(), "no separate look at the door: the card's camera shows it");
+        assertFalse(tutorial.isShowingDoor(), "no door line in between: it only showed for a step");
         Rescuer medic = board.getActiveRescuer();
-        medic.moveTo(3, 6);
-        new MovementCalculator().computeSight(board, medic);
-        tutorial.update(board, turns);
-        assertFalse(tutorial.isShowingDoor(), "through the door: the marker moves on");
-        medic.moveTo(3, 7);                          // sight reaches 4 steps: now they're in view
-        new MovementCalculator().computeSight(board, medic);
-        assertEquals("GREEN TAG: MINOR INJURY", takeLessonTitle(), "seeing them stops the game to explain");
 
-        // 5, continued: walk into them, they follow, lead them out (one step, several parts)
+        // 5, continued: walk into them and lead them out
         assertTrue(tutorial.getPrompt().startsWith("Walk into"), tutorial.getPrompt());
         assertArrayEquals(new int[] {4, 10}, tutorial.getMarker(board));
         medic.moveTo(4, 9);
@@ -267,7 +342,7 @@ class TutorialTest {
         Rescuer engineer = board.getActiveRescuer();
         engineer.tick(engineer.getCooldownSeconds()); // the practice used it a moment ago (no time passes here)
         engineer.moveTo(3, 14);
-        // Behind the rubble the trapped survivor calls for HELP, and only they do (decision 0029).
+        // Behind the rubble only the trapped survivor calls for HELP.
         boolean called = false;
         for (int frame = 0; frame < 8 * 60 && !called; frame++) {
             runFor(FRAME);
@@ -282,9 +357,11 @@ class TutorialTest {
         engineer.specialAction(board);
         tutorial.onAbility(engineer.getSpecialName());
         expectStep(6);
-        assertEquals("TRAPPED: E", tutorial.getMarkerLabel());
+        assertEquals("YELLOW TAG: TRAPPED", takeLessonTitle(), "cleared: the card, before 'lift the debris'");
+        assertEquals("TRAPPED", tutorial.getMarkerLabel());
+        assertEquals("E", tutorial.getKeyHint());
         assertArrayEquals(new int[] {4, 20}, tutorial.getMarker(board), "then the trapped survivor is marked");
-        engineer.tick(engineer.getCooldownSeconds());
+        assertEquals(0, engineer.getSpecialCooldown(), 1e-9, "no waiting to lift the debris in training (0043)");
         engineer.moveTo(4, 19);
         engineer.setFacing(Direction.RIGHT);
         engineer.specialAction(board); // lifts the debris
@@ -294,6 +371,8 @@ class TutorialTest {
         assertFalse(board.getTile(3, 24).isWalkable(), "the critical survivor's room is still closed");
         Survivor trapped = board.getSurvivorAt(4, 20);
         trapped.reachedBy(engineer);
+        tutorial.update(board, turns);
+        assertTrue(tutorial.getPrompt().contains("slower"), "carrying slows you: the text says so");
         engineer.moveTo(1, 1);
         engineer.deliverAll();
         expectStep(7);
@@ -306,20 +385,21 @@ class TutorialTest {
         Rescuer medicAgain = board.getActiveRescuer();
         medicAgain.tick(medicAgain.getCooldownSeconds());
         medicAgain.moveTo(3, 24);
-        tutorial.update(board, turns);
+        assertEquals("RED TAG: CRITICAL", takeLessonTitle(), "through their door: the card first");
         assertArrayEquals(new int[] {4, 28}, tutorial.getMarker(board), "the critical survivor is marked");
         medicAgain.moveTo(4, 27);
-        board.getSurvivorAt(4, 28).reveal(); // in the game, sight reveals them
         medicAgain.setFacing(Direction.RIGHT);
         medicAgain.specialAction(board);
         tutorial.onAbility(medicAgain.getSpecialName());
         expectStep(7);
-        assertEquals("PRESS Q", tutorial.getMarkerLabel());
+        assertEquals("BACKUP", tutorial.getMarkerLabel());
+        assertEquals("Q", tutorial.getKeyHint());
         assertTrue(tutorial.canCallBackup());
         assertFalse(tutorial.isClockRunning());
         medicAgain.callBackup(board);
         tutorial.onBackupCalled();
         expectStep(8);
+        assertEquals("FIRE AND AFTERSHOCKS", tutorial.getChapterName());
     }
 
     private void switchTo(int role) throws InvalidMoveException {
@@ -347,7 +427,7 @@ class TutorialTest {
         return titles;
     }
 
-    /** The next stop-and-read card's title, or null (decision 0025). */
+    /** The next stop-and-read card's title, or null. */
     private String takeLessonTitle() {
         tutorial.update(board, turns);
         Lesson lesson = tutorial.takeLesson();

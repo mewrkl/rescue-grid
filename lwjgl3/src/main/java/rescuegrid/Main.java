@@ -8,11 +8,8 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
 import rescuegrid.ui.GameFrame;
 
 /**
- * Starting point of the program on desktop. Opens the game window with
- * libGDX's LWJGL3 backend and hands control to GameFrame (in the core module).
- *
- * From then on libGDX runs the game loop: it calls render() on the current
- * screen about 60 times a second until the window is closed.
+ * Desktop entry point: opens the game window with libGDX's LWJGL3 backend and
+ * hands control to GameFrame (in the core module).
  */
 public class Main {
 

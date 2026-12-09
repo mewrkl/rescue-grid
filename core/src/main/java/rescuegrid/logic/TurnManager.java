@@ -15,12 +15,12 @@ import rescuegrid.model.rescuers.Rescuer;
 public class TurnManager {
 
     public static final double TICK_SECONDS = 3.0;
-    public static final double WARNING_SECONDS = 5.0; // aftershock warning time
+    public static final double WARNING_SECONDS = 5.0; // warning before each aftershock
     public static final double HELP_RANGE = 12;        // tiles: how far a call for help carries
     public static final double HELP_INTERVAL = 6.0;    // seconds between one survivor's calls
     public static final double HELP_CALL_SECONDS = 1.5; // how long each call shows on screen
     private static final double HELP_OFFSET = 1.9;     // so survivors don't all call at once
-    /** A found survivor with this little time left gets a warning (beep, message, pulse on the map). */
+    /** Seconds left at which a found survivor gets a warning (beep, message, pulse on the map). */
     public static final double[] FADING_WARNINGS = {30, 10};
 
     private final GameBoard board;
@@ -59,12 +59,12 @@ public class TurnManager {
         this.stretcherTeams = new ArrayList<>();
     }
 
-    /** Called every frame by GamePanel with the seconds since the last frame. */
+    /** Called every frame with the seconds since the last frame. */
     public void update(double seconds) {
         elapsedSeconds += seconds;
         secondsSinceTick += seconds;
         updateSurvivors(seconds);
-        // "while", not "if": if the game ever lags by more than one tick, we catch up.
+        // while, not if: catches up if a frame lagged by more than one tick.
         while (secondsSinceTick >= TICK_SECONDS) {
             secondsSinceTick -= TICK_SECONDS;
             runWorldTick();
@@ -85,26 +85,26 @@ public class TurnManager {
     /** Everything that happens to the building once per tick, in this order. */
     private void runWorldTick() {
         if (hazardsRunning) {
-            hazards.applyFireDamage(board, events);   // 1. damage before spreading
-            hazards.spreadFire(board, events);        // 2.
-            hazards.burnOutFires(board);              // 3.
+            hazards.applyFireDamage(board, events);   // damage before spreading
+            hazards.spreadFire(board, events);
+            hazards.burnOutFires(board);
         }
         if (survivorsWeaken) {
-            tickSurvivors();                          // 4.
+            tickSurvivors();
             warnFading();
         }
-        if (hazardsRunning || warningGiven) {         // (training: only a planned aftershock counts down)
-            ticksUntilAftershock--;                   // 5.
+        if (hazardsRunning || warningGiven) {         // training: only a planned aftershock counts down
+            ticksUntilAftershock--;
         }
         if (ticksUntilAftershock <= 0) {
             hazards.triggerAftershock(board, events);
             ticksUntilAftershock = level.getAftershockTicks();
             warningGiven = false;
         }
-        // 6. The end check happens in isMissionOver(), which GamePanel asks every frame.
+        // The end check is isMissionOver(), which GamePanel asks every frame.
     }
 
-    /** Every frame: survivors, and a stretcher team for each one backup was called for. */
+    /** Also starts a stretcher team for each survivor backup was called for. */
     private void updateSurvivors(double seconds) {
         for (Survivor survivor : board.getSurvivors()) {
             survivor.update(seconds);
@@ -164,8 +164,8 @@ public class TurnManager {
     }
 
     /**
-     * Warns once at 30 s and once at 10 s left, for survivors the player has found.
-     * Treating them past a warning resets it, so it can come again later.
+     * Warns found survivors once at each FADING_WARNINGS time. Treating them past
+     * a warning resets it, so it can come again later.
      */
     private void warnFading() {
         List<Survivor> survivors = board.getSurvivors();
@@ -192,11 +192,9 @@ public class TurnManager {
     }
 
     /**
-     * How long until a survivor is lost if nobody treats them, to the fraction of
-     * a second. They lose condition once per world tick (every 3 s), so whole ticks
-     * would make the timer under them jump 3 s at a time. Taking off the time already
-     * gone in this tick makes it count down second by second, and still reach 0
-     * exactly when they are lost.
+     * Seconds until a survivor is lost if nobody treats them. Condition drops once
+     * per tick, so the time already gone in this tick is taken off: the timer then
+     * counts down smoothly and still reaches 0 exactly when they are lost.
      */
     public double getSecondsLeft(Survivor survivor) {
         double seconds = survivor.getTicksLeft() * TICK_SECONDS;
@@ -205,7 +203,7 @@ public class TurnManager {
         return losingTime ? Math.max(0, seconds - secondsSinceTick) : seconds;
     }
 
-    /** True if a found survivor still in the building is down to the last warning's time or less. */
+    /** True if a found survivor still in the building has FADING_WARNINGS[0] seconds or less. */
     public boolean isFading(Survivor survivor) {
         return survivorsWeaken && survivor.isRevealed() && !survivor.isRescued() && !survivor.isLost()
                 && getSecondsLeft(survivor) <= FADING_WARNINGS[0];
@@ -216,7 +214,6 @@ public class TurnManager {
         return survivorsWeaken;
     }
 
-    /** Training: survivors keep their condition until this is turned on. */
     public void setSurvivorsWeaken(boolean on) {
         survivorsWeaken = on;
     }
@@ -226,7 +223,6 @@ public class TurnManager {
         hazardsRunning = on;
     }
 
-    /** Training: calls for help only while the lesson about them is on screen. */
     public void setHelpCallsOn(boolean on) {
         helpCallsOn = on;
     }
@@ -236,16 +232,17 @@ public class TurnManager {
         onlyCaller = survivor;
     }
 
-    /**
-     * Training: warns of an aftershock right now that collapses floor near (row, col),
-     * then hits WARNING_SECONDS later. Does nothing if one is already coming.
-     */
-    public void startAftershockNear(int row, int col) {
+    /** Training's drill: an aftershock WARNING_SECONDS from now that brings down exactly these tiles. */
+    public void startAftershockOn(List<int[]> spots) {
         if (warningGiven) {
             return;
         }
+        hazards.planCollapsesAt(board, spots);
+        warnNow();
+    }
+
+    private void warnNow() {
         warningGiven = true;
-        hazards.planCollapsesNear(board, row, col, 3);
         // Two ticks away, one second into the current one: 2 x 3 - 1 = 5 s (WARNING_SECONDS).
         ticksUntilAftershock = 2;
         secondsSinceTick = TICK_SECONDS * 2 - WARNING_SECONDS;
@@ -253,9 +250,8 @@ public class TurnManager {
     }
 
     /**
-     * True when the team has left through the exit, no survivors are left in the
-     * building, all three roles are downed, or (outside training) too many were
-     * lost for the target to be reached: the level ends then, instead of running on.
+     * True when the team has left, nobody is left inside, all three roles are down,
+     * or (outside training) the target can no longer be reached.
      */
     public boolean isMissionOver() {
         return evacuated || board.getStillInsideCount() == 0 || board.getTeam().isWipedOut()
@@ -267,7 +263,6 @@ public class TurnManager {
         return !level.isTutorial() && board.getRescuedCount() + board.getStillInsideCount() < level.getTarget();
     }
 
-    /** True when at least the level's target number of survivors were rescued. */
     public boolean isSuccess() {
         return isTargetReached();
     }
@@ -276,15 +271,11 @@ public class TurnManager {
         return board.getRescuedCount() >= level.getTarget();
     }
 
-    /** How many more survivors must be rescued before the team may leave (0 once the target is reached). */
     public int getStillNeeded() {
         return Math.max(0, level.getTarget() - board.getRescuedCount());
     }
 
-    /**
-     * The team leaves the building, ending the mission. Only allowed once enough
-     * survivors are rescued, so it returns false (and does nothing) before that.
-     */
+    /** Ends the mission by leaving. Returns false and does nothing until the target is reached. */
     public boolean evacuate() {
         if (!isTargetReached()) {
             return false;
@@ -298,15 +289,13 @@ public class TurnManager {
         return warningGiven;
     }
 
-    /** True if the coming aftershock will collapse the tile at (row, col). */
     public boolean willCollapse(int row, int col) {
         return hazards.willCollapse(board, row, col);
     }
 
     /**
-     * Survivors nobody has found yet call for help every HELP_INTERVAL seconds, if
-     * the rescuer is within HELP_RANGE tiles (through walls: you can hear them).
-     * Returns the ones calling right now, so the game can show where they are.
+     * Unfound survivors calling right now. Each calls every HELP_INTERVAL seconds
+     * if the rescuer is within HELP_RANGE tiles, walls or not.
      */
     public List<Survivor> getCallingSurvivors() {
         List<Survivor> calling = new ArrayList<>();
@@ -362,7 +351,6 @@ public class TurnManager {
         return hazardsRunning || warningGiven;
     }
 
-    /** Seconds until the next aftershock, for the HUD countdown. */
     public double getSecondsUntilAftershock() {
         if (!hazardsRunning && !warningGiven) {
             return level.getAftershockTicks() * TICK_SECONDS; // stopped (training): show a full bar

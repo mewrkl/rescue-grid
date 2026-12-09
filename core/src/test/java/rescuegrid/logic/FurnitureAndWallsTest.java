@@ -18,9 +18,9 @@ import rescuegrid.model.tiles.Tile;
 import rescuegrid.model.tiles.Wall;
 
 /**
- * The angled-view sprites (decision 0016): a wall picks its pieces from its
- * neighbours, furniture blocks walking but not sight or scent, and things lying
- * on the floor behave like floor.
+ * The angled-view sprites: a wall picks its pieces from its neighbours,
+ * furniture blocks walking but not sight or scent, and things lying on the
+ * floor behave like floor.
  */
 class FurnitureAndWallsTest {
 
@@ -97,7 +97,7 @@ class FurnitureAndWallsTest {
         assertNull(Prop.Kind.forSymbol('#'));
         assertThrows(IllegalArgumentException.class, () -> loader.parse(new String[] {
             "#####",
-            "#PYX#", // Y means nothing (Z is now an extinguisher on a wall)
+            "#PYX#", // Y means nothing
             "#####",
         }));
     }

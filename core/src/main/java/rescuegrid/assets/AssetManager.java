@@ -10,11 +10,8 @@ import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 
 /**
- * Loads the sprite sheets at startup and hands out their frames by name.
- * The sprites are made by tools/SpriteMaker.java; a sheet is a grid of frames
- * (for example a character's rows are the four directions and its columns the
- * steps of the walk). A missing image gives null, and the game draws its shape
- * version instead.
+ * Loads the sprite sheets made by tools/SpriteMaker.java and hands out their frames
+ * by name. A missing image gives null, and the game draws its shape version instead.
  */
 public class AssetManager implements Disposable {
 
@@ -38,7 +35,7 @@ public class AssetManager implements Disposable {
         this.frames = new HashMap<>();
     }
 
-    /** Loads every image in IMAGE_KEYS that exists. Missing files are skipped. */
+    /** Missing files are skipped. */
     public void loadAll() {
         for (String key : IMAGE_KEYS) {
             FileHandle file = Gdx.files.internal("images/" + key + ".png");
@@ -47,7 +44,7 @@ public class AssetManager implements Disposable {
             }
             try {
                 Texture texture = new Texture(file);
-                // Nearest = keep pixel art sharp when it's scaled up 4x (no blurring).
+                // Nearest keeps pixel art sharp when scaled up.
                 texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
                 TextureRegion region = new TextureRegion(texture);
                 // Our cameras draw y-down (row 0 at the top), so images are flipped once here.
@@ -60,7 +57,7 @@ public class AssetManager implements Disposable {
         }
     }
 
-    /** The whole image for this key, or null if it wasn't found. Never crashes. */
+    /** Null if the image wasn't found. */
     public TextureRegion getImage(String key) {
         return images.get(key);
     }

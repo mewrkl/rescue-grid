@@ -53,11 +53,6 @@ public class MenuPanel extends BaseScreen {
         root.add(hint("Arrow keys to choose  ·  Enter to select")).padTop(24).row();
     }
 
-    /**
-     * CONTINUE only once there is progress (it goes to the furthest open level);
-     * PLAY asks about the training the first time only (GameFrame.play). Settings
-     * live in OPTIONS, not on this screen.
-     */
     private void buildOptions() {
         menu.clearOptions();
         if (game.getProgress().hasProgress()) {

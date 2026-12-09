@@ -3,6 +3,7 @@ package rescuegrid.ui;
 import java.util.List;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ProgressBar;
@@ -13,6 +14,7 @@ import rescuegrid.graphics.Painter;
 import rescuegrid.logic.LevelData;
 import rescuegrid.logic.Objective;
 import rescuegrid.logic.TurnManager;
+import rescuegrid.logic.Tutorial;
 import rescuegrid.model.Extinguisher;
 import rescuegrid.model.GameBoard;
 import rescuegrid.model.rescuers.DogHandler;
@@ -21,10 +23,9 @@ import rescuegrid.model.rescuers.Medic;
 import rescuegrid.model.rescuers.Rescuer;
 
 /**
- * The panel right of the map: time, next aftershock, survivors and the
- * objective checklist, team health, the abilities (dimmed while they can't be
- * used), who is with you, and the pause key. Everything has a label, so nothing
- * is told by colour alone. It only reads the game.
+ * The panel right of the map: time, next aftershock, survivors and objectives,
+ * team health, abilities, who is with you, and keys. Everything has a label, so
+ * nothing is told by colour alone. It only reads the game.
  */
 public class HudPanel extends Table {
 
@@ -38,7 +39,7 @@ public class HudPanel extends Table {
     private static final float ICON_SIZE = 32;
     private static final float PIP_SIZE = 28;
     private static final float SECTION_GAP = 12;
-    private static final float DIMMED = 0.5f;       // an action that can't be used right now
+    private static final float DIMMED = 0.5f;       // alpha for an action that can't be used now
     private static final Color OPEN_BOX = Painter.rgba(255, 255, 255, 50);
     private static final double LOST_FLASH_SECONDS = 2.0; // a box flashes red when someone is lost
 
@@ -68,13 +69,21 @@ public class HudPanel extends Table {
     private final Label carryingLabel;
     private final CarriedSurvivor follower;
     private final Label leadingLabel;
+    private final UiStyle style;
+    private final Table aftershockSection;
+    private final Table objectiveSection;
+    private final Table keysSection;
+    private final Table trainingSection;
+    private final Cell<Table> aftershockCell;
+    private final Cell<Table> objectiveCell;
+    private final Cell<Table> bottomCell;
+    private int shownTrainingStep = -1;
 
     public HudPanel(UiStyle style, BaseScreen screen) {
         setBackground(style.solid(UiStyle.BACKGROUND));
         top().left().pad(12, 24, 12, 24);
         defaults().left();
 
-        // Level name, and the time taken so far.
         levelLabel = style.pixelLabel("LEVEL 1", 16, UiStyle.TEXT);
         timeLabel = style.label("Time 0:00", UiStyle.TEXT_SECONDARY);
         Table top = new Table();
@@ -82,15 +91,20 @@ public class HudPanel extends Table {
         top.add(timeLabel).right();
         add(top).width(CONTENT_WIDTH).row();
 
-        add(heading(style, "NEXT AFTERSHOCK")).padTop(SECTION_GAP).row();
+        // Hidden in training, where the panel lists the steps instead.
+        aftershockSection = new Table();
+        aftershockSection.defaults().left();
+        aftershockSection.add(heading(style, "NEXT AFTERSHOCK")).padTop(SECTION_GAP).row();
         aftershockBar = new ProgressBar(0, 1, 0.001f, false, style.meterStyle());
         aftershockSeconds = style.label("0 s", UiStyle.TEXT_SECONDARY);
         Table shock = new Table();
         shock.add(aftershockBar).expandX().fillX();
         shock.add(aftershockSeconds).width(32).padLeft(8).right();
-        add(shock).width(CONTENT_WIDTH).padTop(8).row();
+        aftershockSection.add(shock).width(CONTENT_WIDTH).padTop(8).row();
+        aftershockCell = add(aftershockSection).left();
+        row();
 
-        // Survivors: one box each (solid = needed, dashed = extra), then the checklist.
+        // One box per survivor (solid = needed, dashed = extra), then the checklist.
         Table survivorHeading = new Table();
         survivorHeading.add(heading(style, "SURVIVORS")).expandX().left();
         survivorHeading.add(style.label("dashed = extra", UiStyle.TEXT_SECONDARY)).right();
@@ -118,14 +132,18 @@ public class HudPanel extends Table {
         openBox = style.solid(OPEN_BOX);
         objectiveBoxes = new Image[OBJECTIVE_LINES];
         objectiveLines = new Label[OBJECTIVE_LINES];
+        objectiveSection = new Table();
+        objectiveSection.defaults().left();
         for (int i = 0; i < OBJECTIVE_LINES; i++) {
             objectiveBoxes[i] = new Image(openBox);
             objectiveLines[i] = style.label(" ", UiStyle.TEXT);
             Table line = new Table();
             line.add(objectiveBoxes[i]).size(8);
             line.add(objectiveLines[i]).padLeft(8);
-            add(line).padTop(i == 0 ? 8 : 0).row();
+            objectiveSection.add(line).padTop(i == 0 ? 8 : 0).row();
         }
+        objectiveCell = add(objectiveSection).left();
+        row();
 
         Table teamHeading = new Table();
         teamHeading.add(heading(style, "TEAM HEALTH")).expandX().left();
@@ -149,7 +167,6 @@ public class HudPanel extends Table {
             add(row).padTop(i == 0 ? 8 : 4).row();
         }
 
-        // Abilities: dimmed while they can't do anything, bright when they can.
         add(heading(style, "ABILITIES")).padTop(SECTION_GAP).row();
         abilityLabel = style.label(" ", UiStyle.TEXT);
         cooldownBar = new ProgressBar(0, 1, 0.001f, false, style.meterStyle());
@@ -185,12 +202,90 @@ public class HudPanel extends Table {
         withYou.add(leadingLabel).padLeft(4);
         add(withYou).padTop(8).row();
 
-        // The pause key. (The minimap moved to the top-left of the map view: MinimapCard.)
-        Table pause = new Table();
-        pause.add(style.keycap("ESC")).minWidth(32).height(24);
-        pause.add(style.label("Pause", UiStyle.TEXT_SECONDARY)).padLeft(8);
-        add(pause).padTop(SECTION_GAP).left().row();
+        // The bottom: the training's steps, or in a level the keys not shown elsewhere.
+        this.style = style;
+        keysSection = buildKeys(style);
+        trainingSection = new Table();
+        trainingSection.top().left();
+        bottomCell = add(keysSection).width(CONTENT_WIDTH).left().padTop(SECTION_GAP);
+        row();
         add().expandY();
+    }
+
+    /** The keys the rest of the panel doesn't show. */
+    private static Table buildKeys(UiStyle style) {
+        Table keys = new Table();
+        keys.defaults().left();
+        keys.add(heading(style, "KEYS")).colspan(4).row();
+        String[][] rows = {{"WASD", "Walk", "Tab", "Next role"}, {"ESC", "Pause", "F11", "Full screen"}};
+        for (String[] row : rows) {
+            keys.add(style.keycap(row[0])).minWidth(32).height(24).padTop(8);
+            keys.add(style.label(row[1], UiStyle.TEXT_SECONDARY)).padLeft(8).padTop(8).width(56).left();
+            keys.add(style.keycap(row[2])).minWidth(32).height(24).padTop(8);
+            keys.add(style.label(row[3], UiStyle.TEXT_SECONDARY)).padLeft(8).padTop(8);
+            keys.row();
+        }
+        return keys;
+    }
+
+    /**
+     * Training swaps the aftershock timer and the objectives for a checklist of
+     * its steps at the bottom; a level shows them and the keys instead.
+     */
+    public void setTraining(boolean training) {
+        aftershockCell.setActor(training ? null : aftershockSection);
+        objectiveCell.setActor(training ? null : objectiveSection);
+        bottomCell.setActor(training ? trainingSection : keysSection);
+        shownTrainingStep = -1;
+        invalidateHierarchy();
+    }
+
+    /**
+     * The training checklist: finished chapters ticked, the current chapter's
+     * steps listed (done, now, next), later chapters by name. Rebuilt only when
+     * the step changes.
+     */
+    public void refreshTraining(Tutorial tutorial) {
+        int current = tutorial.getStepNumber();
+        if (current == shownTrainingStep) {
+            return;
+        }
+        shownTrainingStep = current;
+        trainingSection.clearChildren();
+        trainingSection.add(heading(style, "TRAINING  " + current + " / " + tutorial.getStepCount()))
+                .left().row();
+        int chapter = tutorial.getChapterNumber();
+        for (int c = 1; c <= tutorial.getChapterCount(); c++) {
+            boolean done = c < chapter;
+            trainingSection.add(checkLine(tutorial.getChapterName(c), done ? CheckState.DONE
+                    : c == chapter ? CheckState.NOW : CheckState.TODO, true)).left().padTop(8).row();
+            if (c != chapter) {
+                continue;
+            }
+            for (int step = 1; step <= tutorial.getStepCount(); step++) {
+                if (tutorial.getChapterOf(step) != c) {
+                    continue;
+                }
+                CheckState state = step < current ? CheckState.DONE
+                        : step == current ? CheckState.NOW : CheckState.TODO;
+                trainingSection.add(checkLine(tutorial.getStepName(step), state, false)).left().padLeft(16)
+                        .padTop(4).row();
+            }
+        }
+    }
+
+    private enum CheckState { DONE, NOW, TODO }
+
+    private Table checkLine(String text, CheckState state, boolean chapter) {
+        Table line = new Table();
+        Image box = new Image(state == CheckState.DONE ? style.solid(UiStyle.SUCCESS)
+                : state == CheckState.NOW ? style.solid(UiStyle.SELECTED) : style.solid(OPEN_BOX));
+        Label label = chapter ? style.pixelLabel(text, 8, state == CheckState.TODO ? UiStyle.TEXT_SECONDARY
+                : UiStyle.TEXT) : style.label(text, state == CheckState.NOW ? UiStyle.SELECTED
+                : UiStyle.TEXT_SECONDARY);
+        line.add(box).size(8);
+        line.add(label).padLeft(8);
+        return line;
     }
 
     private static Label heading(UiStyle style, String text) {
@@ -198,7 +293,7 @@ public class HudPanel extends Table {
     }
 
 
-    /** Updates everything from the current game. Called every frame by GamePanel. */
+    /** Called every frame by GamePanel. */
     public void refresh(GameBoard board, Rescuer active, TurnManager turns, LevelData level,
                         List<Objective> objectives) {
         levelLabel.setText(level.getTitle());
@@ -227,7 +322,7 @@ public class HudPanel extends Table {
         aftershockSeconds.setColor(color);
     }
 
-    /** Someone was just lost: their box flashes red for a moment. */
+    /** Makes the newest lost survivor's box flash red for a moment. */
     void flashLost() {
         lostFlashUntil = System.nanoTime() + (long) (LOST_FLASH_SECONDS * 1e9);
     }

@@ -44,7 +44,6 @@ public class BurntFloor extends Floor {
         return pickVariant(1, 1);
     }
 
-    /** Dark floor with soot blotches. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         super.drawFallback(painter, x, y, size);

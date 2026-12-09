@@ -6,9 +6,8 @@ import com.badlogic.gdx.utils.Align;
 import rescuegrid.logic.LevelData;
 
 /**
- * Asked once, the first time the player presses PLAY: "Play the training
- * first?". Either answer is remembered, so PLAY goes straight to Level 1 after
- * that. The training stays in Level Select for anyone who wants it later.
+ * Asks "Play the training first?" the first time the player presses PLAY.
+ * Either answer is remembered, so PLAY goes straight to Level 1 after that.
  */
 public class TrainingPromptPanel extends BaseScreen {
 

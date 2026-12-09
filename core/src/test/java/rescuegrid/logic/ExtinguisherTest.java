@@ -16,7 +16,7 @@ import rescuegrid.model.GameBoard;
 import rescuegrid.model.rescuers.Rescuer;
 import rescuegrid.model.tiles.Tile;
 
-/** Fire extinguishers (decision 0033): taken from a wall, F puts out a line of up to 3 fires. */
+/** Fire extinguishers: taken from a wall, F puts out a line of up to 3 fires. */
 class ExtinguisherTest {
 
     @Test

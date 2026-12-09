@@ -6,16 +6,13 @@ import rescuegrid.assets.AssetManager;
 import rescuegrid.graphics.Painter;
 
 /**
- * A first-aid training dummy in the training level's first room. It blocks the
- * way like a wall, and the Medic can practise Treat on it (isTreatable).
- * It shows a practice timer that counts down like a survivor's, so Treat has
- * something to show: the seconds jump up and the dummy gets a bandage. The timer
- * never runs out. Written in level files as 'd'.
+ * Training only: a dummy the Medic can practise Treat on. Its timer counts down
+ * like a survivor's but never runs out. Written in level files as 'd'.
  */
 public class TrainingDummy extends Tile {
 
     public static final double START_SECONDS = 20;
-    public static final double LOWEST_SECONDS = 5; // a practice: it never runs out
+    public static final double LOWEST_SECONDS = 5; // the timer stops here, so it never runs out
     private static final Color BANDAGE = Painter.rgb(245, 245, 240);
     private static final Color BANDAGE_SHADE = Painter.rgb(200, 200, 192);
 
@@ -42,7 +39,6 @@ public class TrainingDummy extends Tile {
         return false;
     }
 
-    /** The only tile the Medic can treat. */
     @Override
     public boolean isTreatable() {
         return true;
@@ -68,7 +64,6 @@ public class TrainingDummy extends Tile {
         return bandaged;
     }
 
-    /** The dummy, and once treated a bandage round its chest. */
     @Override
     public void draw(Painter painter, float x, float y, float size, AssetManager assets) {
         super.draw(painter, x, y, size, assets);
@@ -90,7 +85,6 @@ public class TrainingDummy extends Tile {
         return "dummy";
     }
 
-    /** A tan mannequin on a wooden stand, with a red first-aid cross on its chest. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         super.drawFallback(painter, x, y, size);

@@ -15,7 +15,7 @@ import rescuegrid.model.RescueTeam;
 import rescuegrid.model.Survivor;
 import rescuegrid.model.rescuers.Rescuer;
 
-/** One rescuer on the map who changes role (decision 0007). */
+/** One rescuer on the map who changes role. */
 class RescueTeamTest {
 
     private GameBoard board;

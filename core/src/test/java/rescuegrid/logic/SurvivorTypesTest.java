@@ -16,7 +16,7 @@ import rescuegrid.model.Survivor;
 import rescuegrid.model.rescuers.Rescuer;
 import rescuegrid.model.survivors.CriticalSurvivor;
 
-/** The triage types (decision 0008) and the backup countdown (decision 0009). */
+/** The triage types and the backup countdown. */
 class SurvivorTypesTest {
 
     private static final double FRAME = 1.0 / 60;

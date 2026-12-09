@@ -7,10 +7,7 @@ import rescuegrid.logic.InvalidMoveException;
 import rescuegrid.model.Survivor;
 import rescuegrid.model.rescuers.Rescuer;
 
-/**
- * Yellow tag: can't walk, but can be moved. A rescuer with free hands carries
- * them, at half walking speed. Their condition drains at the usual rate.
- */
+/** Yellow tag: can't walk. A rescuer with free hands carries them at half speed. */
 public class SeriousSurvivor extends Survivor {
 
     private static final Color YELLOW = Painter.rgb(236, 196, 40);

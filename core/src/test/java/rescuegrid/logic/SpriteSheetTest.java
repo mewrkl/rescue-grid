@@ -12,11 +12,10 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tiles that are drawn on their own (not on top of floor) must have no
- * see-through pixels, or the black behind the map shows through as a dark box.
- * Bug found in play: the taped door's shadows replaced the floor instead of
- * shading it. (Furniture and decorations are see-through on purpose: Prop and
- * DecoratedFloor draw floor under them.)
+ * Tiles drawn on their own (not on top of floor) must have no see-through
+ * pixels, or the black behind the map shows through as a dark box. Furniture
+ * and decorations are see-through on purpose: Prop and DecoratedFloor draw
+ * floor under them.
  */
 class SpriteSheetTest {
 

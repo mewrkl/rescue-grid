@@ -32,7 +32,6 @@ public class Rubble extends Tile {
         return false;
     }
 
-    /** The only tile the Engineer can clear. */
     /** Scent gets through the gaps in a heap of rubble. */
     @Override
     public boolean letsScentThrough() {
@@ -59,7 +58,6 @@ public class Rubble extends Tile {
         return pickVariant(1, 1);
     }
 
-    /** A dusty base with a pile of irregular six-sided rocks. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         super.drawFallback(painter, x, y, size);

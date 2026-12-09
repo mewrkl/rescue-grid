@@ -20,7 +20,7 @@ import rescuegrid.model.Survivor;
 public class DogHandler extends Rescuer {
 
     public static final int SCENT_RANGE = 8; // walking steps
-    /** A sniff that finds nobody new only takes this long to recharge, not the full 8 s. */
+    /** Recharge after a sniff that finds nobody new, shorter than the full cooldown. */
     public static final double MISS_COOLDOWN_SECONDS = 2.0;
 
     private static final Color COLOR = Painter.rgb(37, 99, 235);
@@ -55,7 +55,7 @@ public class DogHandler extends Rescuer {
         return "The dog found " + newlyFound + (newlyFound == 1 ? " survivor!" : " survivors!");
     }
 
-    /** The scent's 8 steps, shown as faint paw prints on the map. */
+    /** Shown as faint paw prints on the map. */
     @Override
     public boolean[][] getAbilityReach(GameBoard board) {
         return movement.scentReach(board, this, SCENT_RANGE);
@@ -86,10 +86,7 @@ public class DogHandler extends Rescuer {
         return "dog_handler";
     }
 
-    /**
-     * The handler and their dog. The dog walks at the handler's side, half a tile
-     * over; it is drawn first when it is behind them (facing up, left or right).
-     */
+    /** The dog walks half a tile to the side, drawn first when it is behind the handler. */
     @Override
     public void drawOnMap(Painter painter, float x, float y, float size, AssetManager assets) {
         Direction facing = getFacing();
@@ -159,7 +156,6 @@ public class DogHandler extends Rescuer {
         return COLOR;
     }
 
-    /** A white paw print: one big pad and three toes. */
     @Override
     protected void drawRoleIcon(Painter painter, float x, float y, float size) {
         float cx = x + size / 2;

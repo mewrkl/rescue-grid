@@ -7,14 +7,12 @@ import rescuegrid.assets.AssetManager;
 import rescuegrid.graphics.Painter;
 
 /**
- * Floor with something lying on it: papers, broken glass, a rug or a puddle
- * (decision 0016). It behaves exactly like Floor (walkable, burns, collapses),
- * and the decoration is gone once the tile burns or collapses. Each Decoration
- * is one frame of decor.png and has its own symbol in the level files.
+ * Floor with papers, glass, a rug or a puddle on it. It behaves exactly like
+ * Floor, and the decoration is lost when the tile burns or collapses.
  */
 public class DecoratedFloor extends Floor {
 
-    /** What lies on the floor: its symbol in level files, in the same order as decor.png. */
+    /** In the same order as decor.png; the symbol is the level-file character. */
     public enum Decoration {
         PAPERS(','), GLASS(':'), RUG('_'), PUDDLE('~');
 
@@ -52,7 +50,6 @@ public class DecoratedFloor extends Floor {
         return decoration;
     }
 
-    /** The floor, then the decoration on top of it. */
     @Override
     public void draw(Painter painter, float x, float y, float size, AssetManager assets) {
         super.draw(painter, x, y, size, assets);
@@ -61,7 +58,7 @@ public class DecoratedFloor extends Floor {
         if (image != null) {
             painter.image(image, x, y, size, size);
         } else {
-            painter.fillRect(MARK, x + size / 4, y + size / 3, size / 3, size / 4); // a faint mark
+            painter.fillRect(MARK, x + size / 4, y + size / 3, size / 3, size / 4);
         }
     }
 }

@@ -35,8 +35,7 @@ abstract class BaseScreen extends ScreenAdapter {
     protected BaseScreen(GameFrame game) {
         this.game = game;
         this.style = game.getStyle();
-        // Always laid out at the window's size, then scaled to fit the screen
-        // (fullscreen keeps the shape, with dark bars at the sides if needed).
+        // Laid out at window size and scaled to fit; fullscreen letterboxes instead of stretching.
         this.stage = new Stage(new FitViewport(GameFrame.WINDOW_WIDTH, GameFrame.WINDOW_HEIGHT));
         this.root = new Table();
         this.root.setFillParent(true);
@@ -46,13 +45,13 @@ abstract class BaseScreen extends ScreenAdapter {
         this.menu = null;
     }
 
-    /** Creates this screen's menu; its options are added by the subclass. */
+    /** Creates this screen's menu; the subclass adds its options. */
     protected MenuList createMenu() {
         menu = new MenuList(style, () -> game.playSound("click"));
         return menu;
     }
 
-    /** A small grey line telling the player which keys work on this screen. */
+    /** A small grey line listing the keys that work on this screen. */
     protected Label hint(String text) {
         return style.label(text, UiStyle.TEXT_SECONDARY);
     }
@@ -64,7 +63,6 @@ abstract class BaseScreen extends ScreenAdapter {
         return slot;
     }
 
-    /** Where keyboard and mouse input go while this screen is shown. */
     protected InputProcessor createInput() {
         if (menu == null) {
             return stage;
@@ -97,7 +95,6 @@ abstract class BaseScreen extends ScreenAdapter {
 
     /** Art behind the UI. Nothing by default. */
     protected void drawBackground() {
-        // Most screens have a plain background.
     }
 
     protected void drawStage(float delta) {

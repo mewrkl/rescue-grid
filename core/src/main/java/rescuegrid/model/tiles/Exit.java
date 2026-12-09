@@ -4,10 +4,7 @@ import com.badlogic.gdx.graphics.Color;
 
 import rescuegrid.graphics.Painter;
 
-/**
- * The way out. Walking onto it while carrying a survivor delivers them.
- * It never burns and never collapses.
- */
+/** The way out: walking onto it delivers survivors. It never burns or collapses. */
 public class Exit extends Tile {
 
     private static final Color COLOR = Painter.rgb(40, 140, 70);
@@ -43,7 +40,6 @@ public class Exit extends Tile {
         return "exit";
     }
 
-    /** A green door with an EXIT sign above it. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         super.drawFallback(painter, x, y, size);

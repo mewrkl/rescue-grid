@@ -42,7 +42,6 @@ public class GameFrame extends Game {
     private static final String SETTINGS_NAME = "rescuegrid";
     private static final String FULLSCREEN_KEY = "fullscreen";
 
-    /** Called once by libGDX when the window is ready. */
     @Override
     public void create() {
         assets = new AssetManager();
@@ -68,7 +67,6 @@ public class GameFrame extends Game {
         showMenu();
     }
 
-    /** Every frame: F11 switches fullscreen on any screen, then the current screen draws. */
     @Override
     public void render() {
         if (Gdx.input.isKeyJustPressed(Input.Keys.F11)) {
@@ -81,7 +79,7 @@ public class GameFrame extends Game {
         return Gdx.graphics.isFullscreen();
     }
 
-    /** Fullscreen on or off, and saved for next time. The screens scale to fit (see BaseScreen). */
+    /** Also saves the choice for the next launch. */
     public void toggleFullscreen() {
         setFullscreen(!isFullscreen());
         settings.putBoolean(FULLSCREEN_KEY, isFullscreen());
@@ -97,8 +95,8 @@ public class GameFrame extends Game {
     }
 
     /**
-     * PLAY on the main menu (decision 0024). The first time, it asks whether to play the training;
-     * after the player has finished or skipped it once, it goes straight to Level 1.
+     * PLAY on the main menu: asks about the training until it has been finished or
+     * skipped once, then goes straight to Level 1.
      */
     public void play() {
         if (progress.isTrainingDecided()) {
@@ -108,18 +106,17 @@ public class GameFrame extends Game {
         }
     }
 
-    /** CONTINUE on the main menu: the furthest level that is open. */
+    /** CONTINUE on the main menu: starts the furthest open level. */
     public void continueGame() {
         startLevel(progress.getContinueLevel());
     }
 
-    /** The player chose to skip the training: don't ask again. */
+    /** Saves the choice so PLAY stops asking about the training. */
     public void skipTraining() {
         progress.markTrainingDecided();
         saveFile.save(progress);
     }
 
-    /** Options: forget all saved progress. */
     public void resetProgress() {
         progress.reset();
         saveFile.save(progress);
@@ -137,7 +134,7 @@ public class GameFrame extends Game {
         setScreen(howToPlayPanel);
     }
 
-    /** Back to the paused level from Options or How to Play (the level carries on where it was). */
+    /** Back to the paused level from Options or How to Play. */
     public void resumeGame() {
         setScreen(gamePanel);
     }
@@ -152,12 +149,11 @@ public class GameFrame extends Game {
         sounds.loopMusic("menu");
     }
 
-    /** Loads a level and switches to the game screen. */
+    /** A missing or broken level file returns to the menu with the error shown. */
     public void startLevel(int levelNumber) {
         try {
             gamePanel.startLevel(levelNumber);
         } catch (IllegalArgumentException e) {
-            // A missing or broken level file: say exactly what is wrong instead of crashing.
             showMenu();
             menuPanel.showError("Could not load level " + levelNumber + ". " + e.getMessage());
             return;
@@ -179,7 +175,6 @@ public class GameFrame extends Game {
         return progress;
     }
 
-    /** Lets the screens play a sound (e.g. button clicks). */
     public void playSound(String key) {
         sounds.play(key);
     }
@@ -207,10 +202,7 @@ public class GameFrame extends Game {
         return painter;
     }
 
-    /**
-     * Called once when the window closes. Textures, fonts and sounds live outside
-     * Java's normal memory, so they must be freed by hand.
-     */
+    /** Textures, fonts and sounds live outside the Java heap, so they are freed by hand. */
     @Override
     public void dispose() {
         super.dispose();

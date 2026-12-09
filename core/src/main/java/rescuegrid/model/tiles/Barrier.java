@@ -33,7 +33,7 @@ public class Barrier extends Tile {
         return false;
     }
 
-    /** You can't see past the tape, but the dog can smell round it (the training's dog test). */
+    /** Blocks sight, but the dog can smell round it. */
     @Override
     public boolean letsScentThrough() {
         return true;
@@ -59,7 +59,6 @@ public class Barrier extends Tile {
         return "barrier";
     }
 
-    /** A dark doorway crossed by two bands of yellow and black caution tape. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         painter.fillRect(COLOR, x, y, size, size);

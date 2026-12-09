@@ -9,10 +9,8 @@ import rescuegrid.model.tiles.BurntFloor;
 import rescuegrid.model.tiles.Tile;
 
 /**
- * A fire extinguisher, taken from a wall (ExtinguisherWall). The team keeps it
- * whichever role is on the map. F sprays a line in front of the rescuer: up to
- * REACH tiles, putting out every fire on the way and stopping at the first thing
- * that isn't floor (a wall, furniture, rubble). Unlimited, but it recharges
+ * A fire extinguisher, shared by the whole team. It sprays up to REACH tiles in
+ * front of the rescuer, stopping at the first non-walkable tile, and recharges
  * between sprays (decision 0033).
  */
 public class Extinguisher {
@@ -22,7 +20,6 @@ public class Extinguisher {
 
     private double recharge;
 
-    /** Called every frame with the seconds since the last frame. */
     public void tick(double seconds) {
         recharge = Math.max(0, recharge - seconds);
     }
@@ -31,15 +28,11 @@ public class Extinguisher {
         return recharge <= 0;
     }
 
-    /** True if a spray from where the rescuer stands would put out some fire. */
     public boolean hasFireInReach(GameBoard board, Rescuer rescuer) {
         return !firesInReach(board, rescuer).isEmpty();
     }
 
-    /**
-     * Puts out the fire in a line in front of the rescuer. Returns where ({row, col}
-     * each), for the spray's puffs on the map.
-     */
+    /** Puts out the fires in reach and returns their {row, col} positions. */
     public List<int[]> spray(GameBoard board, Rescuer rescuer) throws InvalidMoveException {
         if (!isReady()) {
             throw new InvalidMoveException("The extinguisher is recharging");
@@ -55,7 +48,6 @@ public class Extinguisher {
         return fires;
     }
 
-    /** The burning tiles the spray reaches, nearest first. */
     private List<int[]> firesInReach(GameBoard board, Rescuer rescuer) {
         List<int[]> reached = new ArrayList<>();
         Direction facing = rescuer.getFacing();
@@ -71,7 +63,7 @@ public class Extinguisher {
                 continue;
             }
             if (!tile.isWalkable()) {
-                break; // walls, furniture and rubble stop the spray
+                break;
             }
         }
         return reached;

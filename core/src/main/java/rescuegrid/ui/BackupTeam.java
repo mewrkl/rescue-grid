@@ -13,9 +13,8 @@ import rescuegrid.model.Direction;
 import rescuegrid.model.GameBoard;
 
 /**
- * Draws a stretcher team (logic.StretcherTeam decides where they are and when
- * the survivor is rescued): two paramedics with the stretcher between them,
- * or "Saved!" rising from the EXIT. Only the tiles you have explored show them.
+ * Draws a stretcher team (StretcherTeam owns the logic): two paramedics with the
+ * stretcher between them, or "Saved!" rising from the EXIT. Only explored tiles show them.
  */
 final class BackupTeam {
 

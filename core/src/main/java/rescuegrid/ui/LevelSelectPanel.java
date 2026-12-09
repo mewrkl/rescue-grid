@@ -58,7 +58,6 @@ public class LevelSelectPanel extends BaseScreen {
         root.add(hint("Arrow keys to choose  ·  Enter to play  ·  Esc to go back")).padTop(32).row();
     }
 
-    /** The texts and stars are refreshed each time the screen is shown, from the saved progress. */
     @Override
     public void show() {
         super.show();

@@ -12,15 +12,14 @@ import java.util.Random;
 import javax.imageio.ImageIO;
 
 /**
- * Makes every sprite in assets/images, in our own "dusty disaster" pixel art
+ * Makes every sprite in assets/images in the game's "dusty disaster" pixel art
  * (decision 0016). Not part of the game: run it from the project folder with
  *
  *     java tools/SpriteMaker.java
  *
  * Tiles are 16 x 16 pixels, drawn at 4x in the game. Characters are 16 x 24, so
- * their head reaches into the tile above (the angled RPG view). Everything is
- * built from shapes, then people and props get a 1 px outline automatically, so
- * every pose stays consistent. Fixed random seeds: the same PNGs every run.
+ * their head reaches into the tile above (the angled RPG view). Fixed random
+ * seeds give the same PNGs every run.
  *
  * Sheet layouts (the game cuts them up in AssetManager.getFrame):
  *   floor 4 variants | cracked_floor 1 | burnt_floor 2 | rubble 2 | fire 4 frames
@@ -42,7 +41,7 @@ public class SpriteMaker {
 
     enum Dir { UP, DOWN, LEFT, RIGHT } // the game's Direction order
 
-    // ----- Palette: dusty disaster. Muted building, strong colours only on people and hazards -----
+    // Palette: a muted building, strong colours only on people and hazards.
     static final int CLEAR = 0;
     static final int FLOOR = hex(0xB5AA98);
     static final int FLOOR_LIGHT = hex(0xC4BAA8);
@@ -128,7 +127,6 @@ public class SpriteMaker {
         File images = new File("assets/images");
         images.mkdirs();
 
-        // ----- The building -----
         save(images, "floor", row(floor(0), floor(1), floor(2), floor(3)));
         save(images, "cracked_floor", row(crackedFloor()));
         save(images, "burnt_floor", row(burntFloor(0), burntFloor(1)));
@@ -153,15 +151,14 @@ public class SpriteMaker {
                 tallMedicineCabinet(true)));
         save(images, "decor", row(papers(), glass(), rug(), puddle()));
 
-        // ----- People -----
-        // One rescuer, one face; each role's gear gives it its own outline (decision 0019).
+        // Every rescuer has the same face; the gear gives each role its own outline.
         save(images, "medic", walkSheet(new Look(WHITE, hex(0x34405A), Hat.CAP, CROSS_RED, Badge.CROSS,
                 CROSS_RED, false, SKIN).with(Gear.MEDIC_PACK)));
         save(images, "engineer", walkSheet(new Look(hex(0xF97316), hex(0x3F4A5A), Hat.HARD_HAT, hex(0xFACC15),
                 Badge.STRIPES, hex(0xFDE68A), false, SKIN).with(Gear.ENGINEER_KIT)));
         save(images, "dog_handler", walkSheet(new Look(hex(0x2563EB), hex(0x5C5040), Hat.CAP, hex(0x1E3A8A),
                 Badge.PATCH, hex(0xFACC15), false, SKIN).with(Gear.K9_VEST)));
-        // The backup stretcher team: paramedic green (not orange: that is the Engineer) and white helmets.
+        // The backup stretcher team: green, because orange is the Engineer.
         save(images, "paramedic", walkSheet(new Look(hex(0x2F7D57), hex(0x22553D), Hat.HARD_HAT, WHITE,
                 Badge.NONE, 0, false, SKIN).with(Gear.PARAMEDIC)));
         save(images, "stretcher", row(stretcher(0), stretcher(1), stretcher(2), stretcher(3)));
@@ -277,9 +274,8 @@ public class SpriteMaker {
     }
 
     /**
-     * The top of a wall seen from above: a cap of stone slabs (8 x 4, staggered)
-     * with a light top edge and dark joints, like the wall tops in Stardew Valley
-     * or Pokemon interiors. Lighter than the fog, so a wall never reads as a hole.
+     * The top of a wall seen from above: staggered 8 x 4 stone slabs. Lighter than
+     * the fog, so a wall never reads as a hole.
      */
     static Img wallTop() {
         Img img = new Img(T, T);
@@ -523,9 +519,9 @@ public class SpriteMaker {
     }
 
     // =====================================================================
-    // Props (they block the way like walls; drawn on floor, seen from the angled view)
-    // Each has an intact and a damaged look (the earthquake). Shading is hue-shifted:
-    // shadows lean blue-violet, lights lean warm, outlines are a dark tone of the colour.
+    // Props: they block the way like walls. Each has an intact and a damaged look.
+    // Shading is hue-shifted: shadows lean blue-violet, lights lean warm,
+    // outlines are a dark tone of the colour.
     // =====================================================================
 
     static Img prop(Img thing, int shadowX, int shadowWidth) {
@@ -846,7 +842,6 @@ public class SpriteMaker {
         return s;
     }
 
-    /** Outline, shadow at the feet, and the piece on top. */
     static Img standingProp(Img s) {
         Img img = new Img(T, CH);
         s.outlineTinted();
@@ -883,7 +878,7 @@ public class SpriteMaker {
         s.rect(3, 6, 9, 15, WOOD_DARK);                   // the inside
         int[] colors = {BOOK_RED, BOOK_BLUE, BOOK_GREEN, BOOK_YELLOW, BOOK_BLUE, BOOK_RED};
         for (int shelf = 0; shelf < 4; shelf++) {
-            int bottom = 9 + shelf * 4;                   // shelves at y 9, 13, 17, 21
+            int bottom = 9 + shelf * 4;
             s.rect(3, bottom, 9, 1, WOOD);
             boolean empty = broken && (shelf == 1 || shelf == 3);
             for (int b = 0; b < 4 && !empty; b++) {
@@ -906,7 +901,7 @@ public class SpriteMaker {
     static Img tallFilingCabinet(boolean broken) {
         Img s = standing(METAL);
         for (int d = 0; d < 4; d++) {
-            int top = 6 + d * 4;                          // drawers at y 6, 10, 14, 18
+            int top = 6 + d * 4;
             s.rect(2, top + 3, 11, 1, METAL_DARK);
             s.rect(6, top + 1, 3, 1, METAL_LIGHT);        // handle
             s.rect(4, top, 2, 1, PAPER);                  // label
@@ -997,8 +992,7 @@ public class SpriteMaker {
     }
 
     // =====================================================================
-    // People. Shading is hue-shifted and outlines are tinted, like Stardew Valley's.
-    // Survivors must read as people who need help (decision 0017): hurt poses,
+    // People. Survivors must read as people who need help: hurt poses,
     // dusty torn clothes, pained faces, mild blood and bandages.
     // =====================================================================
 
@@ -1006,7 +1000,7 @@ public class SpriteMaker {
 
     enum Badge { NONE, CROSS, STRIPES, PATCH }
 
-    /** What a role carries, so each has its own outline (decision 0019). */
+    /** What a role carries, so each has its own outline. */
     enum Gear { NONE, MEDIC_PACK, ENGINEER_KIT, K9_VEST, PARAMEDIC }
 
     static final int PACK_RED = hex(0xC2342B);
@@ -1022,7 +1016,6 @@ public class SpriteMaker {
     static final int LEASH = hex(0xD9442B);
     static final int REFLECTIVE = hex(0xE8EEF2);
 
-    /** How a standing person holds their arms. */
     enum Arms { NORMAL, SLING, SLING_WAVE_OUT, SLING_WAVE_UP }
 
     static final int SKIN_PALE = hex(0xD9C4B6);       // the critical survivor has lost colour
@@ -1047,7 +1040,6 @@ public class SpriteMaker {
         final int skinShade;
         Gear gear = Gear.NONE;
 
-        /** The same look carrying this role's gear. */
         Look with(Gear gear) {
             this.gear = gear;
             return this;
@@ -1181,7 +1173,6 @@ public class SpriteMaker {
         }
         gearOver(p, look, dir, top, frame);
 
-        // head
         int headTop = 3 + bob;
         head(p, look, dir, headTop, arms == Arms.SLING_WAVE_OUT || arms == Arms.SLING_WAVE_UP);
         hat(p, look, dir, headTop);

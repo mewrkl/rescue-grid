@@ -19,9 +19,9 @@ import rescuegrid.model.survivors.CriticalSurvivor;
 import rescuegrid.model.tiles.Floor;
 
 /**
- * The stretcher team (decisions 0020, 0036): E and Q know when they can act, and
- * backup walks only where you could, arrives on time with a clear way, and
- * waits for you at rubble or fire.
+ * The stretcher team: E and Q know when they can act, and backup walks only
+ * where you could, arrives on time with a clear way, and waits for you at
+ * rubble or fire.
  */
 class StretcherTeamTest {
 

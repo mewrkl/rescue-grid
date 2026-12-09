@@ -1,20 +1,18 @@
 package rescuegrid.logic;
 
 /**
- * One "stop and read" moment in the training (decision 0025): the game
- * freezes, the camera goes to the thing being explained, and a card says what
- * it is and what to do. The player presses Enter to carry on. Tutorial decides
- * when each lesson is due; GamePanel shows it.
+ * One "stop and read" card in the training: the game freezes, the camera goes
+ * to the thing being explained, and the player presses Enter to carry on.
+ * Tutorial decides when each lesson is due; GamePanel shows it.
  */
 public class Lesson {
 
-    /** The picture on the card. */
-    public enum Picture { ROLES, MINOR, TRAPPED, CRITICAL, FIRE, AFTERSHOCK }
+    public enum Picture { ROLES, MINOR, TRAPPED, CRITICAL, FIRE, AFTERSHOCK, ROCK, HIDDEN }
 
     private final String title;
     private final String body;
     private final Picture picture;
-    private final int[] focus;      // {row, col} the camera shows, or null to stay on the rescuer
+    private final int[] focus;
     private final String label;     // the word over the focus while the card is up
 
     public Lesson(String title, String body, Picture picture, int[] focus, String label) {
@@ -37,7 +35,7 @@ public class Lesson {
         return picture;
     }
 
-    /** {row, col} for the camera to show, or null if the card is about the rescuer or the area around them. */
+    /** {row, col} for the camera to show, or null to stay on the rescuer. */
     public int[] getFocus() {
         return focus;
     }

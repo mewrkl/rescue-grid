@@ -8,12 +8,8 @@ import rescuegrid.graphics.Painter;
 import rescuegrid.model.GameBoard;
 
 /**
- * Solid wall. Nothing walks through it, nothing burns it, it never changes.
- * Sight also stops at walls.
- *
- * In the angled view a wall's look depends on its neighbours (decision 0016):
- * with floor below it you see its brick front, with more wall below you see
- * its dark top, and dark edges are drawn where it meets the floor.
+ * Solid wall: blocks walking, sight and fire. Its look depends on its neighbours
+ * (decision 0016): a brick front with floor below, a dark top with wall below.
  */
 public class Wall extends Tile {
 
@@ -61,7 +57,7 @@ public class Wall extends Tile {
         return true;
     }
 
-    /** On its own (menus, How to Play) a wall shows its brick front. */
+    /** Drawn alone (menus, How to Play), a wall shows its brick front. */
     @Override
     protected int getImageFrame() {
         return FACE;
@@ -81,9 +77,8 @@ public class Wall extends Tile {
     }
 
     /**
-     * The wall.png frames to stack for this wall, bottom first. Floor below: the
-     * brick FACE, with its ends darkened where the wall stops. Wall below: the TOP,
-     * with an edge on each side that meets something that is not wall.
+     * The wall.png frames to stack, bottom first: TOP if wall is below, else FACE,
+     * plus an edge on each side that meets something that is not wall.
      */
     public int[] getPieces(GameBoard board) {
         boolean up = isWallAt(board, row - 1, col);
@@ -113,7 +108,6 @@ public class Wall extends Tile {
         return tile == null || tile.isWall();
     }
 
-    /** A brick pattern: 4 rows of bricks, every other row shifted by half a brick. */
     @Override
     protected void drawFallback(Painter painter, float x, float y, float size) {
         painter.fillRect(COLOR, x, y, size, size);

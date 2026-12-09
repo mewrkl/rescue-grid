@@ -29,7 +29,7 @@ public class HowToPlayPanel extends BaseScreen {
     private static final float ICON_SIZE = 40;
     private static final float TEXT_WIDTH = COLUMN_WIDTH - ICON_SIZE - 16;
 
-    private Runnable back; // the main menu, or the paused game
+    private Runnable back;
 
     public HowToPlayPanel(GameFrame game) {
         super(game);

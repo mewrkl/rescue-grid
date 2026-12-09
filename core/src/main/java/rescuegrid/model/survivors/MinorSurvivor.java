@@ -11,16 +11,15 @@ import rescuegrid.model.Survivor;
 import rescuegrid.model.rescuers.Rescuer;
 
 /**
- * Green tag: walking wounded. Anyone can help them: they walk behind the
- * rescuer to the exit, so the rescuer keeps full speed and free hands.
- * Their condition drains at half the usual rate.
+ * Green tag: walking wounded. They follow the rescuer to the exit, so the
+ * rescuer keeps full speed and free hands.
  */
 public class MinorSurvivor extends Survivor {
 
     private static final Color GREEN = Painter.rgb(74, 190, 110);
     private static final int WAVE_OUT_FRAME = 3;      // survivor_minor.png's 4th and 5th columns
     private static final int WAVE_UP_FRAME = 4;
-    private static final long WAVE_MILLIS = 300;      // waving: arm out, arm up...
+    private static final long WAVE_MILLIS = 300;      // per wave frame
 
     public MinorSurvivor(int row, int col, int ticksToLast) {
         super(row, col, ticksToLast);
@@ -44,7 +43,7 @@ public class MinorSurvivor extends Survivor {
         return "Minor";
     }
 
-    /** They can walk: following you they face the way they go and step; waiting, they wave and shout. */
+    /** Following, they face the way they go and step; waiting, they wave. */
     @Override
     protected TextureRegion getMapFrame(AssetManager assets, boolean moving) {
         int row;

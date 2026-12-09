@@ -10,28 +10,17 @@ import rescuegrid.model.GameBoard;
 import rescuegrid.model.RescueTeam;
 import rescuegrid.model.Survivor;
 import rescuegrid.model.rescuers.Rescuer;
+import rescuegrid.model.tiles.ExtinguisherWall;
 import rescuegrid.model.tiles.Fire;
 import rescuegrid.model.tiles.Tile;
 
 /**
- * The training level, one step at a time, in four short chapters. Each step
- * teaches one idea and the game waits until the player has done it. Keys that
- * haven't been taught yet do nothing, and taped-off doors (Barrier tiles) only
- * open when their step comes, so nobody can wander ahead and get lost.
+ * The training level, one step at a time in five chapters. Each step asks for
+ * one action and waits until the player has done it; keys not taught yet do
+ * nothing, and taped-off doors (Barrier tiles) only open when their step comes.
  *
- * There is always one thing to look at: a door that just opened, or the
- * survivor, rubble or exit this step is about (getMarker). Steps 1 to 7 are
- * calm; from step 8 the clock runs (decision 0011). If the last survivor runs
- * out of time, the timed part starts again from its beginning.
- *
- * Right after walking, the player tests each role's E in the first room: the
- * Medic treats a dummy, the Engineer clears practice rubble, and the dog smells
- * the green survivor through the taped door (decisions 0015, 0025).
- *
- * Before anything new (each role, each kind of survivor, fire, the clock, the
- * aftershock) the game stops and a card explains it: a Lesson (decision 0025).
- * Steps that belong together are one step whose card changes as the player goes,
- * e.g. hear the call, walk into them, lead them out (decision 0023): 11 steps, not 17.
+ * Steps before SEARCH are calm. From SEARCH the clock runs, once its card has
+ * been read, and a survivor running out of time restarts the timed part.
  */
 public class Tutorial {
 
@@ -39,36 +28,53 @@ public class Tutorial {
     private static final int TRY_MEDIC = 1;
     private static final int TRY_ENGINEER = 2;
     private static final int TRY_DOG = 3;
-    private static final int GREEN = 4;       // hear the call, they follow you, lead them out
+    private static final int GREEN = 4;       // walk into them, then lead them out
     private static final int YELLOW = 5;      // clear the rubble, lift the debris, carry them out
     private static final int RED = 6;         // the Medic stabilises them, Q calls backup
-    private static final int SEARCH = 7;      // the clock starts here
-    private static final int DIG = 8;
-    private static final int BRING_OUT = 9;   // an aftershock, then carry them out
-    private static final int FINISH = 10;
-    private static final int STEP_COUNT = 11;
+    private static final int GRAB = 7;        // take the extinguisher off the wall
+    private static final int PUT_OUT = 8;
+    private static final int DRILL = 9;       // the aftershock drill: stand on the spot, then step off
+    private static final int SEARCH = 10;     // the clock starts here
+    private static final int DIG = 11;
+    private static final int BRING_OUT = 12;
+    private static final int FINISH = 13;
+    private static final int STEP_COUNT = 14;
 
-    private static final int DIRECTIONS_TO_TRY = 2;
+    private static final int WALK_TILES = 8;    // walked before the roles card
 
-    // RescueTeam's order (LevelLoader adds the roles like this).
+    // RescueTeam's order, as LevelLoader adds the roles.
     private static final int MEDIC = 0;
     private static final int ENGINEER = 1;
     private static final int DOG_HANDLER = 2;
     private static final int CHANGING = -1; // putting on the next role's gear
 
-    /** The first step of each chapter, and the chapters' names. */
-    private static final int[] CHAPTER_STARTS = {WALK, GREEN, YELLOW, SEARCH};
+    private static final int[] CHAPTER_STARTS = {WALK, GREEN, YELLOW, GRAB, SEARCH};
     private static final String[] CHAPTER_NAMES = {"MOVING AND ROLES", "RESCUING", "ENGINEER AND MEDIC",
-        "SEARCH AGAINST THE CLOCK"};
+        "FIRE AND AFTERSHOCKS", "SEARCH AGAINST THE CLOCK"};
+    /** For the checklist in the side panel. */
+    private static final String[] STEP_NAMES = {"Walk around", "Medic: treat", "Engineer: clear",
+        "Dog Handler: sniff", "Lead a green survivor out", "Free and carry a yellow one", "Red: stabilise, call backup",
+        "Grab the extinguisher", "Put out the fire", "Dodge an aftershock",
+        "Sniff out who's hidden", "Dig them out", "Carry them out", "Leave by the EXIT"};
+    private static final String[] DONE_TEXTS = {"DONE! You can walk.", "DONE! The Medic treats people.",
+        "DONE! The Engineer clears rubble.", "DONE! The dog found someone.", "DONE! They walked out with you.",
+        "DONE! Carried out safe.", "DONE! A stretcher team is coming.", "DONE! You have an extinguisher.",
+        "DONE! The fire is out.", "DONE! The rock missed you.", "DONE! The dog smelled them.",
+        "DONE! They're free.", "DONE! Rescued in time.", "DONE!"};
 
     private static final int ROOM_2_GATE = 1;
     private static final int CRITICAL_ROOM_GATE = 2;
     private static final int HALL_GATE = 3;
-    private static final int DIG_REACH = 3; // the rubble to clear is this close to the hidden survivor
+    private static final int WAY_OUT_GATE = 4;  // from the hall back up to the exit, opened while carrying
+    private static final int DIG_REACH = 3;     // the rubble to clear is this close to the hidden survivor
+    /** {row, col} in tutorial.txt: the middle of the hall's wide west end. */
+    private static final int[] DRILL_SPOT = {8, 12};
 
     private int step;
     private int part;                    // where the player is inside a step that has several parts
-    private final boolean[] directionsTried;
+    private int tilesWalked;
+    private int lastRow;                 // the rescuer's tile at the last update, to count tiles walked
+    private int lastCol;
     private int activeRole;              // MEDIC, ENGINEER, DOG_HANDLER or CHANGING, seen at the last update
     private boolean practisedClear;      // the first room's E tests
     private boolean practisedScent;
@@ -77,6 +83,11 @@ public class Tutorial {
     private boolean treated;
     private boolean calledBackup;
     private boolean usedScent;
+    private boolean drillPlanned;        // the drill's floor is orange: the aftershock is coming
+    private boolean drillHit;            // the drill's rock caught a role (they were patched up)
+    private boolean clockCardTaken;      // the timed part's card has been shown: the clock may start
+    private boolean clockStarted;
+    private boolean wayOutOpened;
     private Survivor focus;              // the survivor the current step is about
     private List<int[]> openedDoors;     // the doors of the gate that opened last
     private int[] doorToShow;            // the nearest of them, until the player walks through
@@ -85,19 +96,15 @@ public class Tutorial {
     private int checkpointRow;
     private int checkpointCol;
     private int[][] hidingSpots;
-    private final ArrayDeque<Lesson> lessons;             // cards waiting to be shown
+    private final ArrayDeque<Lesson> lessons;
     private final EnumSet<Lesson.Picture> told;           // each lesson is shown once
     private int[] sniffSpot;                              // where the dog test reaches the next room
 
     public Tutorial() {
         this.step = WALK;
         this.part = 0;
-        this.directionsTried = new boolean[Direction.values().length];
+        this.lastRow = -1;
         this.activeRole = MEDIC;
-        this.clearedRubble = false;
-        this.treated = false;
-        this.calledBackup = false;
-        this.usedScent = false;
         this.openedDoors = new ArrayList<>();
         this.lessons = new ArrayDeque<>();
         this.told = EnumSet.noneOf(Lesson.Picture.class);
@@ -135,9 +142,8 @@ public class Tutorial {
         return false;
     }
 
-    /** F (the extinguisher) works from the hall on, where the fire is. */
     public boolean canUseExtinguisher() {
-        return step >= SEARCH;
+        return step >= PUT_OUT;
     }
 
     /** Q works once the red survivor has been stabilised. */
@@ -147,14 +153,7 @@ public class Tutorial {
 
     // ----- What the player did (only counts on the step that asks for it) -----
 
-    /** A direction key was pressed (even if a wall stopped the step). */
-    public void onDirection(Direction direction) {
-        if (step == WALK) {
-            directionsTried[direction.ordinal()] = true;
-        }
-    }
-
-    /** A special action worked; abilityName is the rescuer's getSpecialName(). */
+    /** Called when a special action worked; abilityName is the rescuer's getSpecialName(). */
     public void onAbility(String abilityName) {
         if (step == TRY_ENGINEER && abilityName.equals("Clear Rubble")) {
             practisedClear = true;
@@ -183,88 +182,155 @@ public class Tutorial {
     public void update(GameBoard board, TurnManager turns) {
         RescueTeam team = board.getTeam();
         activeRole = team.isChangingGear() ? CHANGING : team.getActiveIndex();
+        countTilesWalked(board.getActiveRescuer());
+        for (Rescuer member : team.getMembers()) {
+            member.clearCooldown(); // E never needs to recharge in training
+        }
         if (doorToShow != null && isOnAnOpenedDoor(board.getActiveRescuer())) {
             doorToShow = null; // they've gone through: point at the next thing
+        }
+        if (step == DRILL) {
+            updateDrill(board, turns);
+        }
+        if (step == BRING_OUT && !wayOutOpened && board.getActiveRescuer().isCarrying()) {
+            wayOutOpened = true;
+            openGate(board, WAY_OUT_GATE); // the short way back up to the EXIT
         }
         while (step < FINISH && isDone(step, board, turns)) {
             step++;
             enter(step, board, turns);
         }
         follow(board, turns);
-        part = partOf(board, turns);
-        queueLessons(board, turns);
+        queueLessons(board);
+        part = partOf(board, turns); // after the cards: a step's text can wait for its card
+        if (clockCardTaken && !clockStarted) {
+            clockStarted = true;
+            turns.setSurvivorsWeaken(true);
+        }
     }
 
-    // ----- Stop-and-read cards (decision 0025) -----
+    private void countTilesWalked(Rescuer rescuer) {
+        boolean moved = rescuer.getRow() != lastRow || rescuer.getCol() != lastCol;
+        if (step == WALK && moved && lastRow >= 0) {
+            tilesWalked++;
+        }
+        lastRow = rescuer.getRow();
+        lastCol = rescuer.getCol();
+    }
+
+    /**
+     * The drill: once the rescuer stands on the spot, the floor under them and on
+     * both sides turns orange; any other tile is safe. If the rock still catches a
+     * role, they are patched up and a card says what a real level would have cost.
+     */
+    private void updateDrill(GameBoard board, TurnManager turns) {
+        Rescuer rescuer = board.getActiveRescuer();
+        if (!drillPlanned && rescuer.getRow() == DRILL_SPOT[0] && rescuer.getCol() == DRILL_SPOT[1]) {
+            List<int[]> spots = new ArrayList<>();
+            for (int dc = -1; dc <= 1; dc++) {
+                spots.add(new int[] {DRILL_SPOT[0], DRILL_SPOT[1] + dc});
+            }
+            turns.startAftershockOn(spots);
+            drillPlanned = true;
+            tell(Lesson.Picture.AFTERSHOCK, "AFTERSHOCK!",
+                    "In 5 s the orange floor caves in and downs anyone on it. Any tile that isn't orange is safe.",
+                    null, null);
+        }
+        if (drillPlanned && !turns.isAftershockComing()) {
+            for (Rescuer member : board.getTeam().getMembers()) {
+                if (member.isDowned()) {
+                    member.recover();
+                    drillHit = true;
+                    tell(Lesson.Picture.ROCK, "HIT BY FALLING ROCK",
+                            "In a level, that role is out for good. Here they're patched up.", null, null);
+                }
+            }
+        }
+    }
+
+    // ----- Stop-and-read cards -----
 
     /** True if a card is waiting: the game should freeze and show it. */
     public boolean hasLesson() {
         return !lessons.isEmpty();
     }
 
-    /** The next card to show, or null. */
+    /** The next card to show, or null. Taking the timed part's card lets its clock start. */
     public Lesson takeLesson() {
-        return lessons.poll();
+        Lesson next = lessons.poll();
+        if (next != null && next.getPicture() == Lesson.Picture.HIDDEN) {
+            clockCardTaken = true;
+        }
+        return next;
     }
 
-    private void tell(Lesson.Picture picture, String title, String body, int[] focus, String label) {
+    private void tell(Lesson.Picture picture, String title, String body, int[] spot, String label) {
         if (told.add(picture)) {
-            lessons.add(new Lesson(title, body, picture, focus, label));
+            lessons.add(new Lesson(title, body, picture, spot, label));
         }
     }
 
-    /** Before each new thing: the role you just became, the survivor you can now see, and so on. */
-    private void queueLessons(GameBoard board, TurnManager turns) {
+    /**
+     * Each card waits until the step turns to its subject: the green survivor's
+     * once the dog has found them, the yellow one's once the rubble is cleared,
+     * the red one's and the fire's once you're through their door.
+     */
+    private void queueLessons(GameBoard board) {
         if (step == TRY_MEDIC) {
             tell(Lesson.Picture.ROLES, "ONE RESCUER, THREE ROLES",
                     "1 Medic treats. 2 Engineer clears. 3 Dog sniffs.", null, null);
         }
-        for (Survivor survivor : board.getSurvivors()) {
-            if (!survivor.isWaiting() || !board.isVisible(survivor.getRow(), survivor.getCol())) {
-                continue;
-            }
-            int[] spot = {survivor.getRow(), survivor.getCol()};
-            if (survivor.getInjuryName().equals("Minor")) {
-                tell(Lesson.Picture.MINOR, "GREEN TAG: MINOR INJURY",
-                        "Can walk. Walk into them, then lead them out.", spot, "GREEN TAG");
-            } else if (survivor.isTrapped()) {
-                tell(Lesson.Picture.TRAPPED, "YELLOW TAG, TRAPPED",
-                        "Pinned down. Engineer (2) frees them, then carry them.", spot, "TRAPPED");
-            } else if (survivor.getInjuryName().equals("Critical")) {
-                tell(Lesson.Picture.CRITICAL, "RED TAG: CRITICAL",
-                        "Can't move. Medic (1) E, then Q calls a stretcher.", spot, "RED TAG");
-            }
+        if (step == GREEN && focus != null) {
+            introduce(board, focus, Lesson.Picture.MINOR, "GREEN TAG: CAN WALK",
+                    "The dog found them behind the door. Walk into them and they follow you to the EXIT.",
+                    "GREEN TAG");
         }
-        if (step >= SEARCH) {
-            int[] fire = visibleFire(board);
-            if (fire != null) {
-                tellFire(fire);
-            }
+        if (step == YELLOW && clearedRubble && focus != null) {
+            introduce(board, focus, Lesson.Picture.TRAPPED, "YELLOW TAG: TRAPPED",
+                    "Pinned down. Engineer's E lifts the debris, then carry them.", "TRAPPED");
+        }
+        if (step == RED && focus != null && doorToShow == null) {
+            introduce(board, focus, Lesson.Picture.CRITICAL, "RED TAG: CRITICAL",
+                    "Can't be moved. Medic's E stabilises, then Q calls a stretcher.", "RED TAG");
+        }
+        if (step == GRAB && doorToShow == null) {
+            tellAboutFire(board);
         }
     }
 
-    /** When the hall opens: the camera is sent to its fire, lit up so it can be seen in the dark. */
+    /** A survivor's tag card: the camera goes to them, lit up so they show in the dark. */
+    private void introduce(GameBoard board, Survivor survivor, Lesson.Picture picture, String title, String body,
+            String label) {
+        if (told.contains(picture)) {
+            return;
+        }
+        survivor.reveal();
+        lightUp(board, survivor.getRow(), survivor.getCol(), 1);
+        tell(picture, title, body, new int[] {survivor.getRow(), survivor.getCol()}, label);
+    }
+
+    /** The fire card, with the camera sent to the fire (lit up so it can be seen in the dark). */
     private void tellAboutFire(GameBoard board) {
-        for (int row = 0; row < board.getRows(); row++) {
-            for (int col = 0; col < board.getCols(); col++) {
-                if (board.getTile(row, col).isBurning()) {
-                    for (int r = row - 1; r <= row + 1; r++) {
-                        for (int c = col - 2; c <= col + 2; c++) {
-                            if (board.inBounds(r, c)) {
-                                board.getTile(r, c).markExplored();
-                            }
-                        }
-                    }
-                    tellFire(new int[] {row, col});
-                    return;
+        if (told.contains(Lesson.Picture.FIRE)) {
+            return;
+        }
+        int[] fire = firstFire(board);
+        if (fire == null) {
+            return;
+        }
+        lightUp(board, fire[0], fire[1], 2);
+        tell(Lesson.Picture.FIRE, "FIRE BLOCKS THE WAY",
+                "It spreads and burns anyone next to it. Grab the extinguisher.", fire, "FIRE");
+    }
+
+    private static void lightUp(GameBoard board, int row, int col, int radius) {
+        for (int r = row - radius; r <= row + radius; r++) {
+            for (int c = col - radius; c <= col + radius; c++) {
+                if (board.inBounds(r, c)) {
+                    board.getTile(r, c).markExplored();
                 }
             }
         }
-    }
-
-    private void tellFire(int[] fire) {
-        tell(Lesson.Picture.FIRE, "TIMERS AND FIRE",
-                "Timers count down now. Fire hurts: grab an extinguisher, F sprays.", fire, "FIRE");
     }
 
     /**
@@ -273,12 +339,13 @@ public class Tutorial {
      */
     public int[] spreadFireDemo(GameBoard board) {
         Rescuer rescuer = board.getActiveRescuer();
+        Direction[] ways = {Direction.DOWN, Direction.UP, Direction.RIGHT, Direction.LEFT};
         for (int row = 0; row < board.getRows(); row++) {
             for (int col = 0; col < board.getCols(); col++) {
                 if (!board.getTile(row, col).isBurning()) {
                     continue;
                 }
-                for (Direction direction : new Direction[] {Direction.DOWN, Direction.UP}) {
+                for (Direction direction : ways) {
                     int r = row + direction.getRowChange();
                     int c = col + direction.getColChange();
                     boolean free = board.inBounds(r, c) && board.getTile(r, c).isFlammable()
@@ -294,22 +361,11 @@ public class Tutorial {
         return null;
     }
 
-    private static int[] visibleFire(GameBoard board) {
-        for (int row = 0; row < board.getRows(); row++) {
-            for (int col = 0; col < board.getCols(); col++) {
-                if (board.isVisible(row, col) && board.getTile(row, col).isBurning()) {
-                    return new int[] {row, col};
-                }
-            }
-        }
-        return null;
-    }
-
     /** Inside a step: who it's about, once they can be named. */
     private void follow(GameBoard board, TurnManager turns) {
         if (step == GREEN && focus == null && countRevealed(board) > 0) {
             focus = firstSurvivor(board, true);
-            turns.setHelpCallsOn(false); // found them: the calls for help stop
+            turns.setHelpCallsOn(false);
         }
         if (step == YELLOW && focus == null) {
             focus = firstTrapped(board);
@@ -318,12 +374,13 @@ public class Tutorial {
 
     /** Which part of a several-part step the player is on (0 = the first). */
     private int partOf(GameBoard board, TurnManager turns) {
+        Rescuer rescuer = board.getActiveRescuer();
         switch (step) {
             case GREEN:
-                if (focus == null) {
-                    return 0;                                         // follow the call
+                if (focus == null || !told.contains(Lesson.Picture.MINOR)) {
+                    return 0;                                         // through the door
                 }
-                return board.getActiveRescuer().isLeading() ? 2 : 1;  // walk into them, then lead them out
+                return rescuer.isLeading() ? 2 : 1;                   // walk into them, then lead them out
             case YELLOW:
                 if (!clearedRubble) {
                     return 0;                                         // clear the rubble
@@ -331,11 +388,15 @@ public class Tutorial {
                 if (countTrapped(board) > 0) {
                     return 1;                                         // lift the debris
                 }
-                return board.getActiveRescuer().isCarrying() ? 3 : 2; // walk into them, then carry them out
+                return rescuer.isCarrying() ? 3 : 2;                  // walk into them, then carry them out
             case RED:
                 return treated ? 1 : 0;                               // treat, then Q
+            case DRILL:
+                return drillPlanned ? 1 : 0;                          // stand on the spot, then step off
+            case SEARCH:
+                return usedScent ? 1 : 0;                             // a sniff that missed: on the spot
             case BRING_OUT:
-                return turns.isAftershockComing() ? 0 : 1;            // step off, then carry them out
+                return rescuer.isCarrying() ? 1 : 0;                  // pick them up, then carry them out
             default:
                 return 0;
         }
@@ -344,7 +405,7 @@ public class Tutorial {
     private boolean isDone(int stepNumber, GameBoard board, TurnManager turns) {
         switch (stepNumber) {
             case WALK:
-                return countTrue(directionsTried) >= DIRECTIONS_TO_TRY;
+                return tilesWalked >= WALK_TILES;
             case TRY_ENGINEER:
                 return practisedClear;
             case TRY_DOG:
@@ -357,12 +418,18 @@ public class Tutorial {
                 return board.getRescuedCount() >= 2;
             case RED:
                 return calledBackup;
+            case GRAB:
+                return board.getTeam().getExtinguisher() != null;
+            case PUT_OUT:
+                return firstFire(board) == null;
+            case DRILL:
+                return drillPlanned && !turns.isAftershockComing();
             case SEARCH:
                 return usedScent && (focus == null || focus.isRevealed() || !focus.isWaiting());
             case DIG:
                 return digTarget(board) == null;
             case BRING_OUT:
-                return !turns.isAftershockComing() && turns.isTargetReached();
+                return turns.isTargetReached();
             default:
                 return false;
         }
@@ -370,16 +437,17 @@ public class Tutorial {
 
     /** What changes in the building when a step begins. */
     private void enter(int stepNumber, GameBoard board, TurnManager turns) {
-        Rescuer rescuer = board.getActiveRescuer();
         switch (stepNumber) {
             case GREEN:
                 openGate(board, ROOM_2_GATE);
+                // The green card's camera already shows them behind this door, so don't point at it.
+                doorToShow = null;
+                doorPanPending = false;
                 turns.setHelpCallsOn(countRevealed(board) == 0); // the dog usually found them already
                 focus = null;
                 break;
             case YELLOW:
                 focus = null;
-                // The trapped survivor behind the rubble calls for HELP, and only them.
                 turns.setOnlyCaller(firstTrapped(board));
                 turns.setHelpCallsOn(true);
                 break;
@@ -389,19 +457,20 @@ public class Tutorial {
                 openGate(board, CRITICAL_ROOM_GATE);
                 focus = firstNeedingBackup(board);
                 break;
-            case SEARCH:
+            case GRAB:
+                focus = null;
                 openGate(board, HALL_GATE);
-                turns.setSurvivorsWeaken(true);
+                break;
+            case SEARCH:
                 focus = firstSurvivor(board, false); // the one nobody has seen yet
                 rememberCheckpoint(board);
-                tellAboutFire(board); // the hall's fire, shown when the hall opens (it may be out of sight)
-                break;
-            case DIG:
-                break;
-            case BRING_OUT:
-                turns.startAftershockNear(rescuer.getRow(), rescuer.getCol()); // counts down after the card
-                tell(Lesson.Picture.AFTERSHOCK, "AFTERSHOCK!",
-                        "Orange floor is falling. Get off it or you go down!", null, null);
+                int[] spot = searchSpot(board);
+                if (spot != null) {
+                    lightUp(board, spot[0], spot[1], 1);
+                }
+                tell(Lesson.Picture.HIDDEN, "TIMED RESCUE: SOMEONE IS BURIED",
+                        "They lose health every second from now. The dog (3) sniffs from the marked spot,"
+                        + " then dig them out and carry them to the EXIT.", spot, "SNIFF HERE");
                 break;
             default:
                 break;
@@ -424,13 +493,7 @@ public class Tutorial {
         if (doorToShow != null) {
             doorPanPending = true;
             // Light up the doorway so the camera has something to show in the dark.
-            for (int row = doorToShow[0] - 1; row <= doorToShow[0] + 1; row++) {
-                for (int col = doorToShow[1] - 1; col <= doorToShow[1] + 1; col++) {
-                    if (board.inBounds(row, col)) {
-                        board.getTile(row, col).markExplored();
-                    }
-                }
-            }
+            lightUp(board, doorToShow[0], doorToShow[1], 1);
         }
     }
 
@@ -472,6 +535,7 @@ public class Tutorial {
         }
         board.getActiveRescuer().moveTo(checkpointRow, checkpointCol);
         usedScent = false;
+        doorToShow = null;
         step = SEARCH;
         return true;
     }
@@ -491,9 +555,8 @@ public class Tutorial {
     }
 
     /**
-     * The one thing to look at right now ({row, col}), or null: a door that just
-     * opened comes first, then what this step is about. The game draws a pulsing
-     * outline there, or an arrow at the edge of the view if it's off screen.
+     * Where the yellow arrow points ({row, col}): a door that just opened, else
+     * what this step is about. Null while leading or carrying, when the EXIT is marked.
      */
     public int[] getMarker(GameBoard board) {
         if (doorToShow != null) {
@@ -506,15 +569,24 @@ public class Tutorial {
                 return activeRole == MEDIC ? nearest(board, false) : null;
             case TRY_DOG:
                 return activeRole == DOG_HANDLER ? sniffSpot(board) : null;
-            case YELLOW:
-                return part == 0 ? firstRubble(board) : focusSpot();
             case GREEN:
+                return part == 1 ? focusSpot() : null;
+            case YELLOW:
+                return part == 0 ? firstRubble(board) : part == 3 ? null : focusSpot();
             case RED:
                 return focusSpot();
-            case BRING_OUT:
-                return part == 0 ? null : focusSpot();
+            case GRAB:
+                return extinguisherSpot(board);
+            case PUT_OUT:
+                return firstFire(board);
+            case DRILL:
+                return drillPlanned ? null : DRILL_SPOT; // then the orange floor shows where not to be
+            case SEARCH:
+                return searchSpot(board);
             case DIG:
                 return digTarget(board);
+            case BRING_OUT:
+                return part == 0 ? focusSpot() : null;
             default:
                 return null;
         }
@@ -524,7 +596,7 @@ public class Tutorial {
         return focus != null && focus.isWaiting() ? new int[] {focus.getRow(), focus.getCol()} : null;
     }
 
-    /** The word shown with the marker. */
+    /** The word shown with the marker; the key to press there is drawn beside it (getKeyHint). */
     public String getMarkerLabel() {
         if (doorToShow != null) {
             return "OPEN DOOR";
@@ -532,15 +604,22 @@ public class Tutorial {
         switch (step) {
             case TRY_ENGINEER:
             case DIG:
-                return "RUBBLE: E";
+                return "RUBBLE";
             case TRY_MEDIC:
-                return "DUMMY: E";
+                return "DUMMY";
             case TRY_DOG:
-                return "SNIFF HERE: E";
+            case SEARCH:
+                return "SNIFF HERE";
             case YELLOW:
-                return part == 0 ? "RUBBLE: E" : part == 1 ? "TRAPPED: E" : "WALK INTO THEM";
+                return part == 0 ? "RUBBLE" : part == 1 ? "TRAPPED" : "WALK INTO THEM";
             case RED:
-                return part == 0 ? "MEDIC: E" : "PRESS Q";
+                return part == 0 ? "TREAT" : "BACKUP";
+            case GRAB:
+                return "EXTINGUISHER";
+            case PUT_OUT:
+                return "FIRE";
+            case DRILL:
+                return "STAND HERE";
             default:
                 return "WALK INTO THEM";
         }
@@ -553,10 +632,68 @@ public class Tutorial {
 
     // ----- What to show on the training card -----
 
-    public String getPrompt() {
+    /**
+     * The key to press next: a role key ("1", "2", "3") when the step needs another
+     * role first, "E", "Q" or "F" for the action, "WASD" for walking, or null when
+     * walking into something is next.
+     */
+    public String getKeyHint() {
+        if (doorToShow != null) {
+            return null;
+        }
         switch (step) {
             case WALK:
-                return "Walk: W A S D or arrow keys.";
+                return "WASD";
+            case TRY_MEDIC:
+                return activeRole != MEDIC ? "1" : "E";
+            case TRY_ENGINEER:
+                return activeRole != ENGINEER ? "2" : "E";
+            case TRY_DOG:
+                return activeRole != DOG_HANDLER ? "3" : "E";
+            case YELLOW:
+                if (part == 0) {
+                    return activeRole != ENGINEER ? "2" : "E";
+                }
+                return part == 1 ? "E" : null;
+            case RED:
+                if (part == 0) {
+                    return activeRole != MEDIC ? "1" : "E";
+                }
+                return "Q";
+            case PUT_OUT:
+                return "F";
+            case SEARCH:
+                return activeRole != DOG_HANDLER ? "3" : "E";
+            case DIG:
+                return activeRole != ENGINEER ? "2" : "E";
+            default:
+                return null;
+        }
+    }
+
+    /** True if getKeyHint() is a role key: shown over the rescuer's head, not at the target. */
+    public boolean isRoleKeyHint() {
+        String key = getKeyHint();
+        return "1".equals(key) || "2".equals(key) || "3".equals(key);
+    }
+
+    /** The step's name for the checklist, 1-based. */
+    public String getStepName(int stepNumber) {
+        return STEP_NAMES[stepNumber - 1];
+    }
+
+    /** The chapter's name, 1-based. */
+    public String getChapterName(int chapter) {
+        return CHAPTER_NAMES[chapter - 1];
+    }
+
+    public String getPrompt() {
+        if (doorToShow != null) {
+            return step == BRING_OUT ? "Carry them through the open door." : "A door opened. Walk through it.";
+        }
+        switch (step) {
+            case WALK:
+                return "Walk around with W A S D (" + tilesWalked + "/" + WALK_TILES + ")";
             case TRY_MEDIC:
                 if (activeRole != MEDIC) {
                     return "Press 1: Medic.";
@@ -564,34 +701,34 @@ public class Tutorial {
                 return "Medic: face the dummy, press E.";
             case TRY_ENGINEER:
                 if (activeRole != ENGINEER) {
-                    return "Treated! Now press 2: Engineer.";
+                    return "Next, press 2: Engineer.";
                 }
                 return "Engineer: face the rubble, press E.";
             case TRY_DOG:
                 if (activeRole != DOG_HANDLER) {
-                    return "Cleared! Now press 3: Dog Handler.";
+                    return "Next, press 3: Dog Handler.";
                 }
                 if (practisedScent) {
                     return "Too far. Stand on the spot.";
                 }
-                return "Dog Handler: stand on the spot, press E.";
+                return "Dog Handler: stand on the spot, E.";
             case GREEN:
                 if (part == 0) {
-                    return "Through the door. Follow the HELP.";
+                    return "Follow the HELP.";
                 }
                 if (part == 1) {
-                    return "Walk into them.";
+                    return "Walk into them: they'll follow you.";
                 }
                 return "Lead them to the EXIT.";
             case YELLOW:
                 if (part == 0) {
-                    return "Engineer (2): clear the rubble, E.";
+                    return "Engineer (2): clear the rubble.";
                 }
                 if (part == 1) {
-                    return "Face them, press E to free them.";
+                    return "Face them, E lifts the debris.";
                 }
                 if (part == 3) {
-                    return "Carry them to the EXIT.";
+                    return "Carry them out: you walk slower now.";
                 }
                 return "Walk into them to pick them up.";
             case RED:
@@ -599,16 +736,25 @@ public class Tutorial {
                     return "Medic (1): face them, press E.";
                 }
                 return "Stabilised! Press Q for backup.";
-            case SEARCH:
-                if (usedScent) {
-                    return "Nobody here. Go further, press E.";
+            case GRAB:
+                return "Walk into the extinguisher.";
+            case PUT_OUT:
+                return "Face the fire, press F to spray it.";
+            case DRILL:
+                if (part == 0) {
+                    return "Stand on the spot: a quake drill.";
                 }
-                return "Someone is hidden. Dog (3): press E.";
+                return "Off the orange: anywhere else!";
+            case SEARCH:
+                if (part == 1) {
+                    return "Not here. Stand on the spot, E.";
+                }
+                return "Dog (3): stand on the spot, press E.";
             case DIG:
-                return "The dog found them! Engineer (2): clear it.";
+                return "The dog found them! Now clear it.";
             case BRING_OUT:
                 if (part == 0) {
-                    return "AFTERSHOCK! Get off the orange floor!";
+                    return "Walk into them to pick them up.";
                 }
                 return "Carry them to the EXIT, fast!";
             default:
@@ -621,12 +767,20 @@ public class Tutorial {
         return step >= TRY_MEDIC;
     }
 
-    /** True from the moment survivors start to weaken. */
+    /** True from the moment survivors start to weaken: once the timed part's card has been read. */
     public boolean isClockRunning() {
-        return step >= SEARCH;
+        return clockStarted;
     }
 
-    /** 1-based, for "STEP 3 / 11". */
+    /** Shown briefly once a step (1-based) is finished. */
+    public String getDoneText(int stepNumber) {
+        if (stepNumber - 1 == DRILL && drillHit) {
+            return "DONE! Next time, step off sooner.";
+        }
+        return DONE_TEXTS[stepNumber - 1];
+    }
+
+    /** 1-based, for "STEP 3 / 14". */
     public int getStepNumber() {
         return step + 1;
     }
@@ -659,16 +813,6 @@ public class Tutorial {
     }
 
     // ----- Helpers -----
-
-    private static int countTrue(boolean[] values) {
-        int count = 0;
-        for (boolean value : values) {
-            if (value) {
-                count++;
-            }
-        }
-        return count;
-    }
 
     private int countRevealed(GameBoard board) {
         int count = 0;
@@ -713,6 +857,29 @@ public class Tutorial {
         for (Survivor survivor : board.getSurvivors()) {
             if (survivor.isWaiting() && survivor.needsBackup()) {
                 return survivor;
+            }
+        }
+        return null;
+    }
+
+    /** The first burning tile, row by row; null once every fire is out. */
+    private static int[] firstFire(GameBoard board) {
+        for (int row = 0; row < board.getRows(); row++) {
+            for (int col = 0; col < board.getCols(); col++) {
+                if (board.getTile(row, col).isBurning()) {
+                    return new int[] {row, col};
+                }
+            }
+        }
+        return null;
+    }
+
+    private static int[] extinguisherSpot(GameBoard board) {
+        for (int row = 0; row < board.getRows(); row++) {
+            for (int col = 0; col < board.getCols(); col++) {
+                if (board.getTile(row, col) instanceof ExtinguisherWall) {
+                    return new int[] {row, col};
+                }
             }
         }
         return null;
@@ -771,6 +938,33 @@ public class Tutorial {
             }
         }
         return sniffSpot;
+    }
+
+    /**
+     * The timed part's sniff spot: the floor in front of the rubble that hides the
+     * survivor, on the hall's side (the neighbour farthest from them). From there
+     * the dog always reaches them.
+     */
+    private int[] searchSpot(GameBoard board) {
+        int[] rubble = digTarget(board);
+        if (rubble == null) {
+            return null;
+        }
+        int[] best = null;
+        int bestDistance = -1;
+        for (Direction direction : Direction.values()) {
+            int r = rubble[0] + direction.getRowChange();
+            int c = rubble[1] + direction.getColChange();
+            if (!board.inBounds(r, c) || !board.getTile(r, c).isWalkable()) {
+                continue;
+            }
+            int distance = Math.abs(r - focus.getRow()) + Math.abs(c - focus.getCol());
+            if (distance > bestDistance) {
+                bestDistance = distance;
+                best = new int[] {r, c};
+            }
+        }
+        return best;
     }
 
     private int[] firstRubble(GameBoard board) {

@@ -7,10 +7,8 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import rescuegrid.model.GameBoard;
 
 /**
- * The minimap in the top-left corner of the map view (decision 0037; it used to
- * sit at the bottom of the side panel). A small dark card with a "MAP" heading,
- * sized to the level. GamePanel makes it see-through when something you need to
- * see is under it.
+ * A small "MAP" card in the top-left corner of the map view, sized to the level.
+ * GamePanel makes it see-through when something you need to see is under it.
  */
 class MinimapCard extends Table {
 

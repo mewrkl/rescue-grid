@@ -15,7 +15,7 @@ import rescuegrid.model.Survivor;
 import rescuegrid.model.rescuers.Rescuer;
 import rescuegrid.model.tiles.Tile;
 
-/** Start at the exit, calls for help and the objective checklist (decision 0010). */
+/** Start at the exit, calls for help and the objective checklist. */
 class LevelFlowTest {
 
     private static final double FRAME = 1.0 / 60;

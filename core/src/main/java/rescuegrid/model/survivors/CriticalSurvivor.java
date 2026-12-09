@@ -8,9 +8,8 @@ import rescuegrid.model.Survivor;
 import rescuegrid.model.rescuers.Rescuer;
 
 /**
- * Red tag: too badly hurt to move. The Medic must stabilise them first, then
- * anyone can radio for backup (Q), and a stretcher team (logic.StretcherTeam)
- * walks in and carries them out. Their condition drains fast until they are stabilised.
+ * Red tag: too hurt to move. The Medic stabilises them, then any role can call
+ * backup (Q) and a stretcher team (logic.StretcherTeam) carries them out.
  */
 public class CriticalSurvivor extends Survivor {
 
@@ -67,11 +66,7 @@ public class CriticalSurvivor extends Survivor {
         backupCalled = true;
     }
 
-    /**
-     * Once backup is on the way the stretcher team looks after them, so they stop
-     * losing time: "Backup is on the way. You can keep searching" has to be true.
-     * Before, someone called with under 10 s left was lost while backup was coming.
-     */
+    /** Stops draining once backup is coming, so "You can keep searching" stays true. */
     @Override
     public void tickCondition() {
         if (isBackupComing()) {
@@ -106,7 +101,7 @@ public class CriticalSurvivor extends Survivor {
         return stabilised ? 1 : 3;
     }
 
-    /** Waiting for the Medic or for backup to be called. */
+    /** True until backup has been called. */
     @Override
     public boolean needsBackup() {
         return !isBackupComing();
@@ -121,7 +116,7 @@ public class CriticalSurvivor extends Survivor {
         return backupCalled && !isRescued() && !isLost();
     }
 
-    /** Lying down instead of waving: they can't get up. */
+    /** Lying down instead of waving. */
     @Override
     protected void drawFigure(Painter painter, float x, float y, float size) {
         float head = size / 4;
@@ -132,7 +127,7 @@ public class CriticalSurvivor extends Survivor {
         painter.outlineOval(getOutlineColor(), x + size / 3 - head, bodyY - head / 8, head, head, 1);
     }
 
-    /** A white cross once stabilised, and the backup countdown while they wait. */
+    /** A white cross once stabilised. */
     @Override
     protected void drawExtras(Painter painter, float x, float y, float size) {
         if (stabilised) {
